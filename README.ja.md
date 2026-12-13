@@ -45,13 +45,6 @@ Windows(リリースページから zip をダウンロード)向けがありま
 設定は環境変数で行います: `FUNC_GREP_VARIANT=binary|source` で方法を選択、`FUNC_GREP_VERSION=v0.1.0` で
 バージョンを固定、`FUNC_GREP_INSTALL_DIR` で入れる場所を変更。
 
-リポジトリが非公開のあいだは、この `curl` の URL にはアクセスできません。自分の GitHub の権限で clone してから実行してください。
-[GitHub CLI](https://cli.github.com/) にログインしていれば、この方法でもビルド済みのバイナリをダウンロードします:
-
-```sh
-git clone https://github.com/Shun0212/func-grep && sh func-grep/install.sh
-```
-
 このリポジトリは git のオブジェクト ID に SHA-256 を使っているので、`cargo install --git` では取得できません。
 スクリプトは SHA-256 に対応した普通の `git clone` を使います。
 

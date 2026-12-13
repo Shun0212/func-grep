@@ -33,14 +33,6 @@ if the download fails, the script builds from source with `cargo`. Run it again 
 Options are environment variables: `FUNC_GREP_VARIANT=binary|source` to choose a method, `FUNC_GREP_VERSION=v0.1.0` to pin a release, and `FUNC_GREP_INSTALL_DIR` to change
 where the binary goes.
 
-While the repository is private, the `curl` URL is not reachable. Clone it with your own
-GitHub access and run the script from the clone instead. With the
-[GitHub CLI](https://cli.github.com/) logged in, it still downloads the prebuilt binary:
-
-```sh
-git clone https://github.com/Shun0212/func-grep && sh func-grep/install.sh
-```
-
 `cargo install --git` does not work for this repository: it uses SHA-256 git object IDs,
 which cargo cannot fetch. The script uses plain `git clone`, which can.
 
