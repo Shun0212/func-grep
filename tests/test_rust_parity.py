@@ -86,6 +86,8 @@ FILES = {
     "notes.txt": "retry retry\n",
     "node_modules/dep.js": "function retry() {}\n",
     ".hidden/x.py": "def retry(): pass\n",
+    "sjis.py": "def 挨拶(name):\r\n    return f'こんにちは {name}'  # retry\r\n".encode("cp932"),
+    "bom.js": b"\xef\xbb\xbf" + "function 関数() { return '値' }\n".encode(),
     "big.py": "".join(f"def f{i}(x):\n    return x + {i}  # retry\n\n" for i in range(50)),
 }
 
@@ -115,6 +117,9 @@ CASES = [
     ["-g", "web/*", "retry"],
     ["-g", "!*.js", "retry"],
     ["キャッシュ"],
+    ["こんにちは"],
+    ["--json", "-n", "挨拶|関数", "-E"],
+    ["値"],
     ["retry", "app.py", "web"],
     ["-e", "retry", "web", "server.go"],
     ["nothing_matches_this"],
@@ -135,7 +140,10 @@ def corpus(tmp_path_factory):
     for rel, src in FILES.items():
         p = root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(textwrap.dedent(src))
+        if isinstance(src, bytes):
+            p.write_bytes(src)
+        else:
+            p.write_text(textwrap.dedent(src))
     return root
 
 

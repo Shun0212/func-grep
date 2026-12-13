@@ -8,6 +8,7 @@ license = "MIT"
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
+encoding_rs = "0.8.44"
 globset = "0.4.22"
 ignore = "0.4.35"
 rayon = "1.12.0"

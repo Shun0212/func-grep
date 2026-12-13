@@ -1,11 +1,13 @@
 //! Find files, match patterns, and map matching lines to the functions that contain them.
 //! Mirrors `src/func_grep/search.py`.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Result, bail};
+use encoding_rs::SHIFT_JIS;
 use globset::{Glob, GlobMatcher};
 use regex::{Regex, RegexBuilder};
 
@@ -171,6 +173,19 @@ fn clean(p: &Path) -> PathBuf {
 // Matching
 // ---------------------------------------------------------------------------
 
+/// Decode source text: UTF-8 (BOM stripped), else cp932 / Shift_JIS, else UTF-8 with
+/// replacement characters. Valid UTF-8, nearly every file, is borrowed without a copy.
+pub fn decode_source(data: &[u8]) -> Cow<'_, str> {
+    let data = data.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(data);
+    if let Ok(s) = std::str::from_utf8(data) {
+        return Cow::Borrowed(s);
+    }
+    if let Some(s) = SHIFT_JIS.decode_without_bom_handling_and_without_replacement(data) {
+        return s;
+    }
+    String::from_utf8_lossy(data)
+}
+
 pub fn search_file(path: &Path, pats: &[Regex], opts: &Options) -> Vec<Match> {
     let Some(spec) = spec_for_path(path) else { return Vec::new() };
     match fs::metadata(path) {
@@ -185,24 +200,18 @@ pub fn search_file(path: &Path, pats: &[Regex], opts: &Options) -> Vec<Match> {
     let combine = |mut it: Box<dyn Iterator<Item = bool> + '_>| {
         if opts.any_pattern { it.any(|b| b) } else { it.all(|b| b) }
     };
+    let text = decode_source(&source);
     // Cheap whole-file prefilter before parsing. Not in name mode: anchors like ^ apply
     // to the qualified name there, not to the file.
-    if !opts.name_only {
-        // Fast path for valid UTF-8 (nearly every file): no copy, no lossy scan.
-        let text = match std::str::from_utf8(&source) {
-            Ok(s) => std::borrow::Cow::Borrowed(s),
-            Err(_) => String::from_utf8_lossy(&source),
-        };
-        if !combine(Box::new(pats.iter().map(|p| p.is_match(&text)))) {
-            return Vec::new();
-        }
+    if !opts.name_only && !combine(Box::new(pats.iter().map(|p| p.is_match(&text)))) {
+        return Vec::new();
     }
 
-    let str_lines: Vec<String> = source
-        .split(|&b| b == b'\n')
-        .map(|l| String::from_utf8_lossy(l).trim_end_matches('\r').to_string())
-        .collect();
-    let functions = extract_functions(spec, &source);
+    let str_lines: Vec<String> =
+        text.split('\n').map(|l| l.trim_end_matches('\r').to_string()).collect();
+    // Parse the decoded text as UTF-8 so names from cp932 files come out right.
+    // Decoding keeps every newline, so line numbers are unchanged.
+    let functions = extract_functions(spec, text.as_bytes());
     if functions.is_empty() {
         return Vec::new();
     }

@@ -153,3 +153,32 @@ def test_parallel_matches_sequential(repo, capsys, monkeypatch):
     monkeypatch.setattr("func_grep.search.PARALLEL_THRESHOLD", 0)
     _, par = jsonl(capsys, "-j", "2", "needle")
     assert len(seq) == 20 and par == seq
+
+
+SJIS = "def 挨拶(name):\r\n    return f'こんにちは {name}'  # 日本語のコメント\r\n"
+
+
+def test_cp932_source(repo, capsys):
+    (repo / "sjis.py").write_bytes(SJIS.encode("cp932"))
+    _, res = jsonl(capsys, "こんにちは")
+    assert [(r["path"], r["qualname"], r["hit_lines"]) for r in res] == [("sjis.py", "挨拶", [2])]
+    assert res[0]["code"] == "def 挨拶(name):\n    return f'こんにちは {name}'  # 日本語のコメント"
+    _, res = jsonl(capsys, "-n", "挨拶")
+    assert [r["qualname"] for r in res] == ["挨拶"]
+
+
+def test_utf8_bom_source(repo, capsys):
+    (repo / "bom.py").write_bytes(b"\xef\xbb\xbf" + "def 関数():\n    return '値'\n".encode())
+    _, res = jsonl(capsys, "値")
+    assert [(r["qualname"], r["start_line"], r["code"][:3]) for r in res] == [("関数", 1, "def")]
+
+
+def test_output_to_cp932_stream_does_not_crash(repo, monkeypatch):
+    import io
+    import sys
+
+    buf = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(buf, encoding="cp932"))
+    assert main(["--color", "never", "-C", "0", "store"]) == 0  # output contains "┆"
+    sys.stdout.flush()
+    assert "?" in buf.getvalue().decode("cp932")

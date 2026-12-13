@@ -143,6 +143,19 @@ def _clean(p: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def decode_source(data: bytes) -> str:
+    """Decode source text: UTF-8 (BOM stripped), else cp932 / Shift_JIS, else UTF-8 with
+    replacement characters."""
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    for encoding in ("utf-8", "cp932"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            pass
+    return data.decode("utf-8", errors="replace")
+
+
 def search_file(path: Path, pats: list[re.Pattern[str]], opts: Options) -> list[Match]:
     spec = spec_for_path(path)
     if spec is None:
@@ -156,16 +169,17 @@ def search_file(path: Path, pats: list[re.Pattern[str]], opts: Options) -> list[
     if b"\0" in source[:8000]:  # binary
         return []
 
-    text = source.decode("utf-8", errors="replace")
+    text = decode_source(source)
     combine = any if opts.any_pattern else all
     # Cheap whole-file prefilter before parsing. Not in name mode: anchors like ^ apply
     # to the qualified name there, not to the file.
     if not opts.name_only and not combine(p.search(text) for p in pats):
         return []
 
-    lines = source.split(b"\n")
-    str_lines = [ln.decode("utf-8", errors="replace").rstrip("\r") for ln in lines]
-    functions = extract_functions(spec.name, source)
+    str_lines = [ln.rstrip("\r") for ln in text.split("\n")]
+    # Parse the decoded text as UTF-8 so names from cp932 files come out right.
+    # Decoding keeps every newline, so line numbers are unchanged.
+    functions = extract_functions(spec.name, text.encode("utf-8"))
     if not functions:
         return []
 

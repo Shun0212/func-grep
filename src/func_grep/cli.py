@@ -83,6 +83,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    # Never crash on characters stdout's encoding cannot show (a cp932 console or pipe
+    # on Windows, undecodable file names): print "?" instead.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
 
     patterns = ([args.pattern] if args.pattern is not None else []) + args.extra
     paths = list(args.paths)
