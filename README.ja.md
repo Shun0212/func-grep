@@ -6,13 +6,7 @@
 関数の範囲は [tree-sitter](https://tree-sitter.github.io/) で構文解析して求めます。
 Rust で書かれていて、macOS・Linux・Windows 向けのビルド済みバイナリはツール類なしで使えます。
 
-```console
-$ func-grep parse
-src/config.py:1-3  load_config  (python function, 1 hit)
-1 │ def load_config(path):
-2 │     with open(path) as f:
-3 │         return parse(f.read())
-```
+![flask のコードから、cookie と secure を両方含む関数を探した例](docs/screenshot.png)
 
 ## 対応言語
 
