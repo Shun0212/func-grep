@@ -1,0 +1,29 @@
+args: ["--color", "never", "-T", "-e", "retry", "-e", "fn"]
+exit: 0
+---
+attrs.rs:3-3  retry  (rust function, 1 hit)
+3 │ pub fn retry() {}
+
+lib.rs:1-1  free  (rust function, 1 hit)
+1 │ fn free() -> u32 { retry(1) }
+
+spec.test.js:4-13  describe('retry')  (javascript callback, 2 hits)
+ 4 │ describe('retry', () => {
+ 5 │   beforeEach(() => { reset(); });
+ 6 │   it('retries 3 times', async () => {
+ 7 │     await retry(fn, LIMIT);
+ 8 │     expect(fn).toHaveBeenCalledTimes(3);
+ 9 │   });
+10 │   describe('nested', () => {
+11 │     it('gives up', () => { retry(bad, 0); });
+12 │   });
+13 │ });
+
+spec.test.js:6-9  describe('retry').it('retries 3 times')  (javascript callback, 2 hits)
+6 │   it('retries 3 times', async () => {
+7 │     await retry(fn, LIMIT);
+8 │     expect(fn).toHaveBeenCalledTimes(3);
+9 │   });
+
+web/app.js:4-4  retry  (javascript function, 1 hit)
+4 │ const retry = async (fn, n) => { for (let i = 0; i < n; i++) { try { return await fn() } catch {} } };

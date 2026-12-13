@@ -6,19 +6,17 @@
 # Tries, in order:
 #   1. a prebuilt binary from the latest GitHub Release (no toolchain needed),
 #      downloaded with curl, or with the gh CLI when the repository is private;
-#   2. building the Rust version with cargo;
-#   3. installing the Python version with uv.
+#   2. building from source with cargo.
 #
 # Environment:
-#   FUNC_GREP_VARIANT      binary | rust | python   (default: try them in that order)
+#   FUNC_GREP_VARIANT      binary | source   (default: try them in that order)
 #   FUNC_GREP_VERSION      release tag for the binary, e.g. v0.1.0 (default: latest)
 #   FUNC_GREP_INSTALL_DIR  where the binary goes (default: ~/.local/bin)
 #   FUNC_GREP_GITHUB       owner/repo (default: Shun0212/func-grep)
 #   FUNC_GREP_REF          branch or tag to build from source (default: main)
 #
-# Source builds fetch with plain `git clone` rather than `cargo install --git` or
-# `uv tool install git+...`: the repository uses SHA-256 object IDs, which those tools
-# cannot fetch.
+# Source builds fetch with plain `git clone` rather than `cargo install --git`: the
+# repository uses SHA-256 object IDs, which cargo cannot fetch.
 set -eu
 
 GITHUB="${FUNC_GREP_GITHUB:-Shun0212/func-grep}"
@@ -102,30 +100,21 @@ clone_source() {
   git clone --quiet --depth 1 --branch "$REF" "$REPO" "$TMP/src" || die "could not clone $REPO"
 }
 
-install_rust() {
+install_source() {
   has cargo || return 1
   clone_source
-  say "building the Rust version (takes about a minute the first time)"
-  cargo install --quiet --locked --force --path "$TMP/src/rust"
+  say "building from source (takes about a minute the first time)"
+  cargo install --quiet --locked --force --path "$TMP/src"
   BIN="${CARGO_INSTALL_ROOT:-${CARGO_HOME:-$HOME/.cargo}}/bin"
-}
-
-install_python() {
-  has uv || return 1
-  clone_source
-  say "installing the Python version"
-  uv tool install --quiet --force "$TMP/src"
-  BIN="$(uv tool dir --bin 2>/dev/null || echo "$HOME/.local/bin")"
 }
 
 case "$VARIANT" in
   auto)
-    install_binary || install_rust || install_python ||
-      die "no prebuilt binary for this system, and neither cargo (https://rustup.rs) nor uv (https://docs.astral.sh/uv/) to build one" ;;
+    install_binary || install_source ||
+      die "no prebuilt binary for this system, and no cargo to build one (https://rustup.rs)" ;;
   binary) install_binary || die "could not install a prebuilt binary" ;;
-  rust) install_rust || die "cargo not found (https://rustup.rs)" ;;
-  python) install_python || die "uv not found (https://docs.astral.sh/uv/)" ;;
-  *) die "FUNC_GREP_VARIANT must be binary, rust or python, not '$VARIANT'" ;;
+  source | rust) install_source || die "cargo not found (https://rustup.rs)" ;;
+  *) die "FUNC_GREP_VARIANT must be binary or source, not '$VARIANT'" ;;
 esac
 
 say "installed $("$BIN/func-grep" --version) to $BIN"

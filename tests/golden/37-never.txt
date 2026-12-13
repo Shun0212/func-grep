@@ -1,0 +1,21 @@
+args: ["--color", "never", "-T", "--any", "-e", "LIMIT", "-e", "maxRetry"]
+exit: 0
+---
+docs.go:3-3  <comment>  (go toplevel, 1 hit)
+3 │ // maxRetry is how often we retry.
+
+docs.go:4-4  maxRetry  (go toplevel, 1 hit)
+4 │ const maxRetry = 3
+
+docs.go:6-7  <comment>  (go toplevel, 1 hit)
+6 │ // Retry calls f until it succeeds.
+7 │ // It gives up after maxRetry attempts.
+
+spec.test.js:2-2  LIMIT  (javascript toplevel, 1 hit)
+2 │ const LIMIT = 3; // retry limit
+
+spec.test.js:6-9  describe('retry').it('retries 3 times')  (javascript callback, 1 hit)
+6 │   it('retries 3 times', async () => {
+7 │     await retry(fn, LIMIT);
+8 │     expect(fn).toHaveBeenCalledTimes(3);
+9 │   });

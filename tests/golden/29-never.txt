@@ -1,0 +1,13 @@
+args: ["--color", "never", "-e", "retry", "web", "server.go"]
+exit: 0
+---
+web/app.js:4-4  retry  (javascript function, 1 hit)
+4 │ const retry = async (fn, n) => { for (let i = 0; i < n; i++) { try { return await fn() } catch {} } };
+
+web/view.tsx:4-4  NS.inner  (tsx function, 1 hit)
+4 │ namespace NS { export function inner(): number { return retry() } }
+
+server.go:5-7  Server.Start  (go method, 1 hit)
+5 │ func (s *Server) Start() error {
+6 │     return retry(s.listen)
+7 │ }

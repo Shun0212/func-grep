@@ -1,0 +1,18 @@
+args: ["--color", "always", "-T", "--rank", "-m", "4", "retry"]
+exit: 0
+---
+[35mdocs.go:16-18[0m  [1;33mTestRetry[0m  [2m(go function, 2 hits)[0m
+[32m16[0m [2m│[0m func Test[1;31mRetry[0m(t *testing.T) {
+[32m17[0m [2m│[0m     t.Run("[1;31mretry[0m ok", func(t *testing.T) { [1;31mRetry[0m(nil) })
+[2m18[0m [2m│[0m }
+
+[35mtool.rb:3-5[0m  [1;33mM.C.retry_it[0m  [2m(ruby method, 2 hits)[0m
+[32m3[0m [2m│[0m     def [1;31mretry[0m_it
+[32m4[0m [2m│[0m       [1;31mretry[0m
+[2m5[0m [2m│[0m     end
+
+[35mattrs.rs:3-3[0m  [1;33mretry[0m  [2m(rust function, 1 hit)[0m
+[32m3[0m [2m│[0m pub fn [1;31mretry[0m() {}
+
+[35mattrs.rs:7-7[0m  [1;33mRETRY[0m  [2m(rust toplevel, 1 hit)[0m
+[32m7[0m [2m│[0m const [1;31mRETRY[0m: u32 = 3;

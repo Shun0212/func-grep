@@ -1,0 +1,14 @@
+args: ["--color", "always", "-w", "get"]
+exit: 0
+---
+[35mapp.py:15-18[0m  [1;33mCache.get[0m  [2m(python method, 1 hit)[0m
+[32m15[0m [2m│[0m     def [1;31mget[0m(self, key):
+[2m16[0m [2m│[0m         if self.expired(key):  # キャッシュ切れ
+[2m17[0m [2m│[0m             return None
+[2m18[0m [2m│[0m         return self.store[key]
+
+[35mlib.rs:2-2[0m  [1;33mStore.get[0m  [2m(rust method, 1 hit)[0m
+[32m2[0m [2m│[0m impl Store { pub fn [1;31mget[0m(&self, key: &str) -> Option<&str> { self.map.[1;31mget[0m(key) } }
+
+[35mnative.cpp:1-1[0m  [1;33mns.K.get[0m  [2m(cpp method, 1 hit)[0m
+[32m1[0m [2m│[0m namespace ns { class K { public: int [1;31mget[0m() const { return 1; } }; }

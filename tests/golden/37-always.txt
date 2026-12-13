@@ -1,0 +1,21 @@
+args: ["--color", "always", "-T", "--any", "-e", "LIMIT", "-e", "maxRetry"]
+exit: 0
+---
+[35mdocs.go:3-3[0m  [1;33m<comment>[0m  [2m(go toplevel, 1 hit)[0m
+[32m3[0m [2m│[0m // [1;31mmaxRetry[0m is how often we retry.
+
+[35mdocs.go:4-4[0m  [1;33mmaxRetry[0m  [2m(go toplevel, 1 hit)[0m
+[32m4[0m [2m│[0m const [1;31mmaxRetry[0m = 3
+
+[35mdocs.go:6-7[0m  [1;33m<comment>[0m  [2m(go toplevel, 1 hit)[0m
+[2m6[0m [2m│[0m // Retry calls f until it succeeds.
+[32m7[0m [2m│[0m // It gives up after [1;31mmaxRetry[0m attempts.
+
+[35mspec.test.js:2-2[0m  [1;33mLIMIT[0m  [2m(javascript toplevel, 1 hit)[0m
+[32m2[0m [2m│[0m const [1;31mLIMIT[0m = 3; // retry limit
+
+[35mspec.test.js:6-9[0m  [1;33mdescribe('retry').it('retries 3 times')[0m  [2m(javascript callback, 1 hit)[0m
+[2m6[0m [2m│[0m   it('retries 3 times', async () => {
+[32m7[0m [2m│[0m     await retry(fn, [1;31mLIMIT[0m);
+[2m8[0m [2m│[0m     expect(fn).toHaveBeenCalledTimes(3);
+[2m9[0m [2m│[0m   });

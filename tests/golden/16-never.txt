@@ -1,0 +1,14 @@
+args: ["--color", "never", "-m", "3", "retry"]
+exit: 0
+---
+Svc.java:3-5  Svc.run  (java method, 1 hit)
+3 │     void run() {
+4 │         System.out.println("retry");
+5 │     }
+
+attrs.rs:3-3  retry  (rust function, 1 hit)
+3 │ pub fn retry() {}
+
+big.py:1-2  f0  (python function, 1 hit)
+1 │ def f0(x):
+2 │     return x + 0  # retry

@@ -1,0 +1,59 @@
+args: ["--color", "always", "-n", "."]
+exit: 0
+---
+[35mSvc.java:2-2[0m  [1;33mSvc.Svc[0m  [2m(java method)[0m
+[2m2[0m [2m│[0m     public Svc() {}
+
+[35mSvc.java:3-5[0m  [1;33mSvc.run[0m  [2m(java method)[0m
+[2m3[0m [2m│[0m     void run() {
+[2m4[0m [2m│[0m         System.out.println("retry");
+[2m5[0m [2m│[0m     }
+
+[35mapp.py:9-10[0m  [1;33msave_config.encode[0m  [2m(python function)[0m
+[2m 9[0m [2m│[0m     def encode():
+[2m10[0m [2m│[0m         return dump(data)
+
+[35mapp.py:15-18[0m  [1;33mCache.get[0m  [2m(python method)[0m
+[2m15[0m [2m│[0m     def get(self, key):
+[2m16[0m [2m│[0m         if self.expired(key):  # キャッシュ切れ
+[2m17[0m [2m│[0m             return None
+[2m18[0m [2m│[0m         return self.store[key]
+
+[35mapp.py:20-21[0m  [1;33mCache.expired[0m  [2m(python method)[0m
+[2m20[0m [2m│[0m     def expired(self, key):
+[2m21[0m [2m│[0m         return False
+
+[35mlib.rs:2-2[0m  [1;33mStore.get[0m  [2m(rust method)[0m
+[2m2[0m [2m│[0m impl Store { pub fn get(&self, key: &str) -> Option<&str> { self.map.get(key) } }
+
+[35mlib.rs:3-3[0m  [1;33mm.hidden[0m  [2m(rust function)[0m
+[2m3[0m [2m│[0m mod m { fn hidden() {} }
+
+[35mmodel.py:14-15[0m  [1;33mModel.retry[0m  [2m(python method)[0m
+[2m14[0m [2m│[0m     def retry(self):
+[2m15[0m [2m│[0m         pass
+
+[35mnative.cpp:1-1[0m  [1;33mns.K.get[0m  [2m(cpp method)[0m
+[2m1[0m [2m│[0m namespace ns { class K { public: int get() const { return 1; } }; }
+
+[35mserver.go:5-7[0m  [1;33mServer.Start[0m  [2m(go method)[0m
+[2m5[0m [2m│[0m func (s *Server) Start() error {
+[2m6[0m [2m│[0m     return retry(s.listen)
+[2m7[0m [2m│[0m }
+
+[35mtool.rb:3-5[0m  [1;33mM.C.retry_it[0m  [2m(ruby method)[0m
+[2m3[0m [2m│[0m     def retry_it
+[2m4[0m [2m│[0m       retry
+[2m5[0m [2m│[0m     end
+
+[35mtool.rb:6-6[0m  [1;33mM.C.self.build[0m  [2m(ruby method)[0m
+[2m6[0m [2m│[0m     def self.build; end
+
+[35mweb/app.js:6-6[0m  [1;33mWidget.render[0m  [2m(javascript method)[0m
+[2m6[0m [2m│[0m   render() { return null }
+
+[35mweb/app.js:7-7[0m  [1;33mWidget.handle[0m  [2m(javascript method)[0m
+[2m7[0m [2m│[0m   handle = () => { fetchUser(1) }
+
+[35mweb/view.tsx:4-4[0m  [1;33mNS.inner[0m  [2m(tsx function)[0m
+[2m4[0m [2m│[0m namespace NS { export function inner(): number { return retry() } }

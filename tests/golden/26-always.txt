@@ -1,0 +1,5 @@
+args: ["--color", "always", "--json", "-n", "挨拶|関数", "-E"]
+exit: 0
+---
+{"path": "bom.js", "language": "javascript", "name": "関数", "qualname": "関数", "kind": "function", "node_type": "function_declaration", "start_line": 1, "end_line": 1, "hit_lines": [], "name_hit": true, "score": 10.0, "code": "function 関数() { return '値' }"}
+{"path": "sjis.py", "language": "python", "name": "挨拶", "qualname": "挨拶", "kind": "function", "node_type": "function_definition", "start_line": 1, "end_line": 2, "hit_lines": [], "name_hit": true, "score": 10.0, "code": "def 挨拶(name):\n    return f'こんにちは {name}'  # retry"}

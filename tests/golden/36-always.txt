@@ -1,0 +1,29 @@
+args: ["--color", "always", "-T", "-e", "retry", "-e", "fn"]
+exit: 0
+---
+[35mattrs.rs:3-3[0m  [1;33mretry[0m  [2m(rust function, 1 hit)[0m
+[32m3[0m [2m│[0m pub [1;31mfn[0m [1;31mretry[0m() {}
+
+[35mlib.rs:1-1[0m  [1;33mfree[0m  [2m(rust function, 1 hit)[0m
+[32m1[0m [2m│[0m [1;31mfn[0m free() -> u32 { [1;31mretry[0m(1) }
+
+[35mspec.test.js:4-13[0m  [1;33mdescribe('retry')[0m  [2m(javascript callback, 2 hits)[0m
+[32m 4[0m [2m│[0m describe('[1;31mretry[0m', () => {
+[2m 5[0m [2m│[0m   beforeEach(() => { reset(); });
+[2m 6[0m [2m│[0m   it('retries 3 times', async () => {
+[2m 7[0m [2m│[0m     await retry(fn, LIMIT);
+[2m 8[0m [2m│[0m     expect(fn).toHaveBeenCalledTimes(3);
+[2m 9[0m [2m│[0m   });
+[2m10[0m [2m│[0m   describe('nested', () => {
+[32m11[0m [2m│[0m     it('gives up', () => { [1;31mretry[0m(bad, 0); });
+[2m12[0m [2m│[0m   });
+[2m13[0m [2m│[0m });
+
+[35mspec.test.js:6-9[0m  [1;33mdescribe('retry').it('retries 3 times')[0m  [2m(javascript callback, 2 hits)[0m
+[2m6[0m [2m│[0m   it('retries 3 times', async () => {
+[32m7[0m [2m│[0m     await [1;31mretry[0m([1;31mfn[0m, LIMIT);
+[32m8[0m [2m│[0m     expect([1;31mfn[0m).toHaveBeenCalledTimes(3);
+[2m9[0m [2m│[0m   });
+
+[35mweb/app.js:4-4[0m  [1;33mretry[0m  [2m(javascript function, 1 hit)[0m
+[32m4[0m [2m│[0m const [1;31mretry[0m = async ([1;31mfn[0m, n) => { for (let i = 0; i < n; i++) { try { return await [1;31mfn[0m() } catch {} } };

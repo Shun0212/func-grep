@@ -1,0 +1,12 @@
+args: ["--color", "never", "Retry"]
+exit: 0
+---
+docs.go:8-10  Retry  (go function, 1 hit)
+ 8 │ func Retry(f func() error) error {
+ 9 │     return nil
+10 │ }
+
+docs.go:16-18  TestRetry  (go function, 2 hits)
+16 │ func TestRetry(t *testing.T) {
+17 │     t.Run("retry ok", func(t *testing.T) { Retry(nil) })
+18 │ }

@@ -1,0 +1,59 @@
+args: ["--color", "never", "-n", "."]
+exit: 0
+---
+Svc.java:2-2  Svc.Svc  (java method)
+2 │     public Svc() {}
+
+Svc.java:3-5  Svc.run  (java method)
+3 │     void run() {
+4 │         System.out.println("retry");
+5 │     }
+
+app.py:9-10  save_config.encode  (python function)
+ 9 │     def encode():
+10 │         return dump(data)
+
+app.py:15-18  Cache.get  (python method)
+15 │     def get(self, key):
+16 │         if self.expired(key):  # キャッシュ切れ
+17 │             return None
+18 │         return self.store[key]
+
+app.py:20-21  Cache.expired  (python method)
+20 │     def expired(self, key):
+21 │         return False
+
+lib.rs:2-2  Store.get  (rust method)
+2 │ impl Store { pub fn get(&self, key: &str) -> Option<&str> { self.map.get(key) } }
+
+lib.rs:3-3  m.hidden  (rust function)
+3 │ mod m { fn hidden() {} }
+
+model.py:14-15  Model.retry  (python method)
+14 │     def retry(self):
+15 │         pass
+
+native.cpp:1-1  ns.K.get  (cpp method)
+1 │ namespace ns { class K { public: int get() const { return 1; } }; }
+
+server.go:5-7  Server.Start  (go method)
+5 │ func (s *Server) Start() error {
+6 │     return retry(s.listen)
+7 │ }
+
+tool.rb:3-5  M.C.retry_it  (ruby method)
+3 │     def retry_it
+4 │       retry
+5 │     end
+
+tool.rb:6-6  M.C.self.build  (ruby method)
+6 │     def self.build; end
+
+web/app.js:6-6  Widget.render  (javascript method)
+6 │   render() { return null }
+
+web/app.js:7-7  Widget.handle  (javascript method)
+7 │   handle = () => { fetchUser(1) }
+
+web/view.tsx:4-4  NS.inner  (tsx function)
+4 │ namespace NS { export function inner(): number { return retry() } }

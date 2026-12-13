@@ -1,0 +1,5 @@
+args: ["--color", "never", "--json", "-n", "Cache"]
+exit: 0
+---
+{"path": "app.py", "language": "python", "name": "get", "qualname": "Cache.get", "kind": "method", "node_type": "function_definition", "start_line": 15, "end_line": 18, "hit_lines": [], "name_hit": true, "score": 10.0, "code": "    def get(self, key):\n        if self.expired(key):  # キャッシュ切れ\n            return None\n        return self.store[key]"}
+{"path": "app.py", "language": "python", "name": "expired", "qualname": "Cache.expired", "kind": "method", "node_type": "function_definition", "start_line": 20, "end_line": 21, "hit_lines": [], "name_hit": true, "score": 10.0, "code": "    def expired(self, key):\n        return False"}

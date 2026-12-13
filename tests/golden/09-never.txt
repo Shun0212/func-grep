@@ -1,0 +1,12 @@
+args: ["--color", "never", "-n", "-E", "^Cache\\."]
+exit: 0
+---
+app.py:15-18  Cache.get  (python method)
+15 │     def get(self, key):
+16 │         if self.expired(key):  # キャッシュ切れ
+17 │             return None
+18 │         return self.store[key]
+
+app.py:20-21  Cache.expired  (python method)
+20 │     def expired(self, key):
+21 │         return False

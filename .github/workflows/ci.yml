@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       # actions/checkout creates a SHA-1 repository and cannot fetch this one, which
@@ -29,15 +29,8 @@ jobs:
           git fetch -q --depth 1 origin "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
 
-      - uses: astral-sh/setup-uv@v6
+      - name: Test
+        run: cargo test --locked
 
-      - name: Python tests (includes Python/Rust output parity)
-        run: |
-          uv sync
-          uv run pytest -q
-
-      - name: Rust tests
-        working-directory: rust
-        run: |
-          cargo test --locked
-          cargo clippy --locked --release -- -D warnings
+      - name: Lint
+        run: cargo clippy --locked --release -- -D warnings

@@ -1,0 +1,8 @@
+args: ["--color", "always", "キャッシュ"]
+exit: 0
+---
+[35mapp.py:15-18[0m  [1;33mCache.get[0m  [2m(python method, 1 hit)[0m
+[2m15[0m [2m│[0m     def get(self, key):
+[32m16[0m [2m│[0m         if self.expired(key):  # [1;31mキャッシュ[0m切れ
+[2m17[0m [2m│[0m             return None
+[2m18[0m [2m│[0m         return self.store[key]

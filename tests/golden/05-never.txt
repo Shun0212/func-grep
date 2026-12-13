@@ -1,0 +1,9 @@
+args: ["--color", "never", "-e", "open", "-e", "write"]
+exit: 0
+---
+app.py:8-12  save_config  (python function, 2 hits)
+ 8 │ def save_config(path, data):
+ 9 │     def encode():
+10 │         return dump(data)
+11 │     with open(path, "w") as f:
+12 │         f.write(encode())

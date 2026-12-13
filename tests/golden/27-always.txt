@@ -1,0 +1,5 @@
+args: ["--color", "always", "値"]
+exit: 0
+---
+[35mbom.js:1-1[0m  [1;33m関数[0m  [2m(javascript function, 1 hit)[0m
+[32m1[0m [2m│[0m function 関数() { return '[1;31m値[0m' }

@@ -1,0 +1,23 @@
+args: ["--color", "never", "-t", "go", "-t", "rust", "retry"]
+exit: 0
+---
+attrs.rs:3-3  retry  (rust function, 1 hit)
+3 │ pub fn retry() {}
+
+docs.go:8-10  Retry  (go function, 1 hit)
+ 8 │ func Retry(f func() error) error {
+ 9 │     return nil
+10 │ }
+
+docs.go:16-18  TestRetry  (go function, 2 hits)
+16 │ func TestRetry(t *testing.T) {
+17 │     t.Run("retry ok", func(t *testing.T) { Retry(nil) })
+18 │ }
+
+lib.rs:1-1  free  (rust function, 1 hit)
+1 │ fn free() -> u32 { retry(1) }
+
+server.go:5-7  Server.Start  (go method, 1 hit)
+5 │ func (s *Server) Start() error {
+6 │     return retry(s.listen)
+7 │ }

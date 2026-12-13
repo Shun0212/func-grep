@@ -1,0 +1,3 @@
+args: ["--color", "never", "nothing_matches_this"]
+exit: 1
+---

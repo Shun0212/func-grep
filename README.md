@@ -14,13 +14,7 @@ src/config.py:1-3  load_config  (python function, 1 hit)
 3 │         return parse(f.read())
 ```
 
-There are two implementations with the same flags, output and exit codes:
-
-- **Rust** (`rust/`): about 2x faster on large trees. Recommended for everyday use.
-- **Python** (`src/func_grep/`): easy to hack on and to use as a library.
-
-A test (`tests/test_rust_parity.py`) runs both on the same inputs and requires
-byte-identical output.
+Written in Rust. Prebuilt binaries for macOS, Linux and Windows need no toolchain.
 
 ## Installation
 
@@ -32,13 +26,11 @@ curl -fsSL https://raw.githubusercontent.com/Shun0212/func-grep/main/install.sh 
 
 The script downloads a prebuilt binary from the latest
 [GitHub Release](https://github.com/Shun0212/func-grep/releases) into `~/.local/bin`. No
-Rust or Python is needed. Binaries are available for macOS (Apple Silicon, Intel), Linux
+Rust toolchain is needed. Binaries are available for macOS (Apple Silicon, Intel), Linux
 (x86_64, arm64) and Windows (download the zip from the release page). On other systems, or
-if the download fails, the script builds from source with `cargo` or installs the Python
-version with `uv`. Run it again to update.
+if the download fails, the script builds from source with `cargo`. Run it again to update.
 
-Options are environment variables: `FUNC_GREP_VARIANT=binary|rust|python` to choose a
-method, `FUNC_GREP_VERSION=v0.1.0` to pin a release, and `FUNC_GREP_INSTALL_DIR` to change
+Options are environment variables: `FUNC_GREP_VARIANT=binary|source` to choose a method, `FUNC_GREP_VERSION=v0.1.0` to pin a release, and `FUNC_GREP_INSTALL_DIR` to change
 where the binary goes.
 
 While the repository is private, the `curl` URL is not reachable. Clone it with your own
@@ -49,35 +41,21 @@ GitHub access and run the script from the clone instead. With the
 git clone https://github.com/Shun0212/func-grep && sh func-grep/install.sh
 ```
 
-`cargo install --git` and `uv tool install git+...` do not work for this repository: it uses
-SHA-256 git object IDs, which those tools cannot fetch. The script uses plain `git clone`,
-which can.
+`cargo install --git` does not work for this repository: it uses SHA-256 git object IDs,
+which cargo cannot fetch. The script uses plain `git clone`, which can.
 
-### Rust version, from a checkout (recommended)
+### From source
 
 Requires a Rust toolchain ([rustup](https://rustup.rs/)) and a C compiler, because the
 tree-sitter grammars are compiled from C. macOS needs the Xcode Command Line Tools
 (`xcode-select --install`). On Debian/Ubuntu, install `build-essential`.
 
 ```sh
-cargo install --path rust --locked
+cargo install --path . --locked
 ```
 
 This puts `func-grep` in `~/.cargo/bin`, which rustup adds to your `PATH`. To update after
 changing the source, run the same command again.
-
-### Python version, from a checkout
-
-Requires Python 3.10+ and [uv](https://docs.astral.sh/uv/).
-
-```sh
-uv tool install .          # installs the func-grep command in ~/.local/bin
-# or, for development
-uv sync && uv run func-grep ...
-```
-
-Install only one of the two. Both are named `func-grep`, so whichever comes first on your
-`PATH` wins.
 
 ## Usage
 
@@ -173,47 +151,48 @@ read as **cp932 (Shift_JIS)**, so Japanese code written on Windows can be search
 printed correctly. Anything else falls back to UTF-8 with replacement characters (`�`). Line
 endings can be LF or CRLF.
 
-Output is always UTF-8. If stdout cannot show a character, for example a cp932 console on
-Windows, the Python version prints `?` in its place instead of failing.
+Output is always UTF-8.
 
 ## Platforms
 
 - **macOS**: tested on Apple Silicon. The whole test suite passes.
 - **Linux**: the whole test suite passes in CI (Ubuntu). Prebuilt binaries are static
   (musl), so they run on any distribution.
-- **Windows**: the Rust binary is built and smoke-tested in CI; the full test suite is not
-  run there yet. Paths are printed with `/`, as on other systems.
+- **Windows**: the whole test suite passes in CI. Paths are printed with `/`, as on other
+  systems.
 
-## Python vs. Rust performance
+## Performance
 
-Measured on the Python standard library plus site-packages, about 27,000 files, on an
-Apple Silicon Mac:
+Measured on an Apple Silicon Mac:
 
-| | Python | Rust |
-|---|---|---|
-| Body search (`-t python lru_cache`) | 1.4 s | 0.8 s |
-| First match only (`-m 1`) | 0.7 s | 0.4 s |
-| Name search (`-n '^test_'`, parses every file) | 19 s | 16 s |
+| | Time |
+|---|---|
+| Typical repository (130–540 files: flask, gin, axios, ripgrep) | 13–42 ms |
+| Same, with `-d -T` | +0–7 ms |
+| Large tree (about 27,000 files: Python stdlib plus site-packages), body search | 0.8 s |
+| Large tree, first match only (`-m 1`) | 0.4 s |
+| Large tree, name search (`-n`) | 15 s |
 
-Name search is dominated by parsing. Both versions use the same tree-sitter C library for
-that, so the gap there is small.
+Name search is the slow case: it parses every file, because a match on the name cannot be
+ruled out from the text alone yet.
 
-The Rust version uses the [`regex`](https://docs.rs/regex) crate, which has no
-backreferences or lookaround (`(?=...)`). Patterns that use them are rejected with exit
-code 2.
+Patterns use the [`regex`](https://docs.rs/regex) crate, which has no backreferences or
+lookaround (`(?=...)`). Patterns that use them are rejected with exit code 2.
 
 ## Development
 
 ```sh
-uv sync
-uv run pytest          # Python tests, plus the Rust output-parity tests when cargo is installed
-cd rust && cargo test  # Rust unit tests
+cargo test
 ```
 
-To add a language, add a `LangSpec` to `LANGUAGES` in `src/func_grep/languages.py`. If its
-names need special handling, add a branch in `function_name` or `container_name`. Then make
-the same change in `rust/src/lang.rs`. The parity tests will catch any mismatch between the
-two versions.
+- `src/extract.rs` has unit tests for function extraction in every language.
+- `tests/cli.rs` runs the binary on small repositories and checks its behavior.
+- `tests/golden.rs` runs about 40 command lines on the files in `tests/corpus/` and compares
+  the output byte for byte with `tests/golden/`. After an intended output change,
+  regenerate them with `FUNC_GREP_BLESS=1 cargo test --test golden` and review the diff.
+
+To add a language, add a `LangSpec` to `LANGUAGES` in `src/lang.rs`. If its names need
+special handling, add a branch in `function_name` or `container_name`.
 
 ## License
 

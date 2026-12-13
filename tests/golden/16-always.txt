@@ -1,0 +1,14 @@
+args: ["--color", "always", "-m", "3", "retry"]
+exit: 0
+---
+[35mSvc.java:3-5[0m  [1;33mSvc.run[0m  [2m(java method, 1 hit)[0m
+[2m3[0m [2m│[0m     void run() {
+[32m4[0m [2m│[0m         System.out.println("[1;31mretry[0m");
+[2m5[0m [2m│[0m     }
+
+[35mattrs.rs:3-3[0m  [1;33mretry[0m  [2m(rust function, 1 hit)[0m
+[32m3[0m [2m│[0m pub fn [1;31mretry[0m() {}
+
+[35mbig.py:1-2[0m  [1;33mf0[0m  [2m(python function, 1 hit)[0m
+[2m1[0m [2m│[0m def f0(x):
+[32m2[0m [2m│[0m     return x + 0  # [1;31mretry[0m

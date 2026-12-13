@@ -1,0 +1,12 @@
+args: ["--color", "always", "Retry"]
+exit: 0
+---
+[35mdocs.go:8-10[0m  [1;33mRetry[0m  [2m(go function, 1 hit)[0m
+[32m 8[0m [2m│[0m func [1;31mRetry[0m(f func() error) error {
+[2m 9[0m [2m│[0m     return nil
+[2m10[0m [2m│[0m }
+
+[35mdocs.go:16-18[0m  [1;33mTestRetry[0m  [2m(go function, 2 hits)[0m
+[32m16[0m [2m│[0m func Test[1;31mRetry[0m(t *testing.T) {
+[32m17[0m [2m│[0m     t.Run("retry ok", func(t *testing.T) { [1;31mRetry[0m(nil) })
+[2m18[0m [2m│[0m }

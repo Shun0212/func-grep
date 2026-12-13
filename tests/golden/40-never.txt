@@ -1,0 +1,14 @@
+args: ["--color", "never", "-d", "-n", "Retry"]
+exit: 0
+---
+docs.go:6-10  Retry  (go function)
+ 6 │ // Retry calls f until it succeeds.
+ 7 │ // It gives up after maxRetry attempts.
+ 8 │ func Retry(f func() error) error {
+ 9 │     return nil
+10 │ }
+
+docs.go:16-18  TestRetry  (go function)
+16 │ func TestRetry(t *testing.T) {
+17 │     t.Run("retry ok", func(t *testing.T) { Retry(nil) })
+18 │ }

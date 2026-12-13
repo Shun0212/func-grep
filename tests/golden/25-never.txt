@@ -1,0 +1,6 @@
+args: ["--color", "never", "こんにちは"]
+exit: 0
+---
+sjis.py:1-2  挨拶  (python function, 1 hit)
+1 │ def 挨拶(name):
+2 │     return f'こんにちは {name}'  # retry

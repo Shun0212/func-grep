@@ -1,0 +1,10 @@
+args: ["--color", "always", "-C", "0", "store"]
+exit: 0
+---
+[35mapp.py:15-18[0m  [1;33mCache.get[0m  [2m(python method, 1 hit)[0m
+[2m15[0m [2m│[0m     def get(self, key):
+[2m   ┆[0m
+[32m18[0m [2m│[0m         return self.[1;31mstore[0m[key]
+
+[35mlib.rs:2-2[0m  [1;33mStore.get[0m  [2m(rust method, 1 hit)[0m
+[32m2[0m [2m│[0m impl [1;31mStore[0m { pub fn get(&self, key: &str) -> Option<&str> { self.map.get(key) } }

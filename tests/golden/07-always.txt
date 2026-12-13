@@ -1,0 +1,6 @@
+args: ["--color", "always", "dump"]
+exit: 0
+---
+[35mapp.py:9-10[0m  [1;33msave_config.encode[0m  [2m(python function, 1 hit)[0m
+[2m 9[0m [2m│[0m     def encode():
+[32m10[0m [2m│[0m         return [1;31mdump[0m(data)

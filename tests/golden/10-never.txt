@@ -1,0 +1,54 @@
+args: ["--color", "never", "-n", "-E", "^(get|f1\\d)$"]
+exit: 0
+---
+app.py:15-18  Cache.get  (python method)
+15 │     def get(self, key):
+16 │         if self.expired(key):  # キャッシュ切れ
+17 │             return None
+18 │         return self.store[key]
+
+big.py:31-32  f10  (python function)
+31 │ def f10(x):
+32 │     return x + 10  # retry
+
+big.py:34-35  f11  (python function)
+34 │ def f11(x):
+35 │     return x + 11  # retry
+
+big.py:37-38  f12  (python function)
+37 │ def f12(x):
+38 │     return x + 12  # retry
+
+big.py:40-41  f13  (python function)
+40 │ def f13(x):
+41 │     return x + 13  # retry
+
+big.py:43-44  f14  (python function)
+43 │ def f14(x):
+44 │     return x + 14  # retry
+
+big.py:46-47  f15  (python function)
+46 │ def f15(x):
+47 │     return x + 15  # retry
+
+big.py:49-50  f16  (python function)
+49 │ def f16(x):
+50 │     return x + 16  # retry
+
+big.py:52-53  f17  (python function)
+52 │ def f17(x):
+53 │     return x + 17  # retry
+
+big.py:55-56  f18  (python function)
+55 │ def f18(x):
+56 │     return x + 18  # retry
+
+big.py:58-59  f19  (python function)
+58 │ def f19(x):
+59 │     return x + 19  # retry
+
+lib.rs:2-2  Store.get  (rust method)
+2 │ impl Store { pub fn get(&self, key: &str) -> Option<&str> { self.map.get(key) } }
+
+native.cpp:1-1  ns.K.get  (cpp method)
+1 │ namespace ns { class K { public: int get() const { return 1; } }; }

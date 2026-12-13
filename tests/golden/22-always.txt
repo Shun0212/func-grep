@@ -1,0 +1,8 @@
+args: ["--color", "always", "-g", "web/*", "retry"]
+exit: 0
+---
+[35mweb/app.js:4-4[0m  [1;33mretry[0m  [2m(javascript function, 1 hit)[0m
+[32m4[0m [2m│[0m const [1;31mretry[0m = async (fn, n) => { for (let i = 0; i < n; i++) { try { return await fn() } catch {} } };
+
+[35mweb/view.tsx:4-4[0m  [1;33mNS.inner[0m  [2m(tsx function, 1 hit)[0m
+[32m4[0m [2m│[0m namespace NS { export function inner(): number { return [1;31mretry[0m() } }

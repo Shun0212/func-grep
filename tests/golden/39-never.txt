@@ -1,0 +1,16 @@
+args: ["--color", "never", "-T", "-n", "-E", "^it|t\\.Run"]
+exit: 0
+---
+spec.rb:3-5  describe().it("retries")  (ruby callback)
+3 │   it "retries" do
+4 │     client.retry
+5 │   end
+
+spec.test.js:6-9  describe('retry').it('retries 3 times')  (javascript callback)
+6 │   it('retries 3 times', async () => {
+7 │     await retry(fn, LIMIT);
+8 │     expect(fn).toHaveBeenCalledTimes(3);
+9 │   });
+
+spec.test.js:11-11  describe('retry').describe('nested').it('gives up')  (javascript callback)
+11 │     it('gives up', () => { retry(bad, 0); });

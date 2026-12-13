@@ -1,0 +1,11 @@
+args: ["--color", "always", "--rank", "-m", "2", "-n", "get"]
+exit: 0
+---
+[35mapp.py:15-18[0m  [1;33mCache.get[0m  [2m(python method)[0m
+[2m15[0m [2m│[0m     def get(self, key):
+[2m16[0m [2m│[0m         if self.expired(key):  # キャッシュ切れ
+[2m17[0m [2m│[0m             return None
+[2m18[0m [2m│[0m         return self.store[key]
+
+[35mlib.rs:2-2[0m  [1;33mStore.get[0m  [2m(rust method)[0m
+[2m2[0m [2m│[0m impl Store { pub fn get(&self, key: &str) -> Option<&str> { self.map.get(key) } }

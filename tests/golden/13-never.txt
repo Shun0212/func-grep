@@ -1,0 +1,10 @@
+args: ["--color", "never", "-C", "0", "store"]
+exit: 0
+---
+app.py:15-18  Cache.get  (python method, 1 hit)
+15 │     def get(self, key):
+   ┆
+18 │         return self.store[key]
+
+lib.rs:2-2  Store.get  (rust method, 1 hit)
+2 │ impl Store { pub fn get(&self, key: &str) -> Option<&str> { self.map.get(key) } }

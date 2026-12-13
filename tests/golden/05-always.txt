@@ -1,0 +1,9 @@
+args: ["--color", "always", "-e", "open", "-e", "write"]
+exit: 0
+---
+[35mapp.py:8-12[0m  [1;33msave_config[0m  [2m(python function, 2 hits)[0m
+[2m 8[0m [2m│[0m def save_config(path, data):
+[2m 9[0m [2m│[0m     def encode():
+[2m10[0m [2m│[0m         return dump(data)
+[32m11[0m [2m│[0m     with [1;31mopen[0m(path, "w") as f:
+[32m12[0m [2m│[0m         f.[1;31mwrite[0m(encode())

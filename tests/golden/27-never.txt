@@ -1,0 +1,5 @@
+args: ["--color", "never", "値"]
+exit: 0
+---
+bom.js:1-1  関数  (javascript function, 1 hit)
+1 │ function 関数() { return '値' }

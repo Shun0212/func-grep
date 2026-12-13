@@ -1,0 +1,18 @@
+args: ["--color", "never", "-T", "--rank", "-m", "4", "retry"]
+exit: 0
+---
+docs.go:16-18  TestRetry  (go function, 2 hits)
+16 │ func TestRetry(t *testing.T) {
+17 │     t.Run("retry ok", func(t *testing.T) { Retry(nil) })
+18 │ }
+
+tool.rb:3-5  M.C.retry_it  (ruby method, 2 hits)
+3 │     def retry_it
+4 │       retry
+5 │     end
+
+attrs.rs:3-3  retry  (rust function, 1 hit)
+3 │ pub fn retry() {}
+
+attrs.rs:7-7  RETRY  (rust toplevel, 1 hit)
+7 │ const RETRY: u32 = 3;

@@ -1,0 +1,8 @@
+args: ["--color", "never", "retry", "app.py", "web"]
+exit: 0
+---
+web/app.js:4-4  retry  (javascript function, 1 hit)
+4 │ const retry = async (fn, n) => { for (let i = 0; i < n; i++) { try { return await fn() } catch {} } };
+
+web/view.tsx:4-4  NS.inner  (tsx function, 1 hit)
+4 │ namespace NS { export function inner(): number { return retry() } }

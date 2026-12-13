@@ -1,0 +1,3 @@
+args: ["--color", "never", "x", "no/such/path"]
+exit: 2
+---
