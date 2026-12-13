@@ -1,7 +1,10 @@
 # func-grep
 
-コードベースを検索して、**ヒットした行ではなく、その行を含む関数をまるごと**返す grep です。
-関数の範囲は [tree-sitter](https://tree-sitter.github.io/) で構文解析して求めます。
+English | [日本語](README.ja.md)
+
+A grep that answers with **whole functions instead of single lines**. Search a codebase and
+get back every function that contains a match. Function boundaries come from a real parser
+([tree-sitter](https://tree-sitter.github.io/)), not from indentation or regex guesses.
 
 ```console
 $ func-grep parse
@@ -11,62 +14,84 @@ src/config.py:1-3  load_config  (python function, 1 hit)
 3 │         return parse(f.read())
 ```
 
-## 対応言語
+There are two implementations with the same flags, output and exit codes:
 
-| 言語 | 拡張子 | 関数として拾うもの |
-|---|---|---|
-| Python | `.py` `.pyi` | `def` / `async def`(デコレータ込み) |
-| JavaScript | `.js` `.mjs` `.cjs` `.jsx` | function 宣言、メソッド、変数・プロパティに代入されたアロー関数 / 関数式 |
-| TypeScript | `.ts` `.mts` `.cts` `.tsx` | 同上(namespace も修飾名に入る) |
-| Go | `.go` | 関数、メソッド(`Receiver.Method`) |
-| Rust | `.rs` | `fn`(`impl` / `trait` / `mod` の中も) |
-| Java | `.java` | メソッド、コンストラクタ(本体のあるもの) |
-| C / C++ | `.c` `.h` / `.cc` `.cpp` `.cxx` `.hpp` … | 関数定義(class / struct / namespace の中も) |
-| Ruby | `.rb` | `def` / `def self.x` |
+- **Rust** (`rust/`): about 2x faster on large trees. Recommended for everyday use.
+- **Python** (`src/func_grep/`): easy to hack on and to use as a library.
 
-`.h` は C として扱います。コールバックに渡すだけの無名関数(`arr.map(x => ...)` など)は単独の関数として扱わず、外側の関数のヒットになります。
+A test (`tests/test_rust_parity.py`) runs both on the same inputs and requires
+byte-identical output.
 
-## インストール
+## Installation
+
+### Rust version (recommended)
+
+Requires a Rust toolchain ([rustup](https://rustup.rs/)) and a C compiler, because the
+tree-sitter grammars are compiled from C. macOS needs the Xcode Command Line Tools
+(`xcode-select --install`). On Debian/Ubuntu, install `build-essential`.
 
 ```sh
-uv tool install .          # どこからでも func-grep が使える
-# または開発用に
+cargo install --path rust --locked
+```
+
+This puts `func-grep` in `~/.cargo/bin`, which rustup adds to your `PATH`. To update after
+changing the source, run the same command again.
+
+### Python version
+
+Requires Python 3.10+ and [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv tool install .          # installs the func-grep command in ~/.local/bin
+# or, for development
 uv sync && uv run func-grep ...
 ```
 
-Python 3.10 以上が必要です。
+Install only one of the two. Both are named `func-grep`, so whichever comes first on your
+`PATH` wins.
 
-## 使い方
+## Usage
 
 ```sh
 func-grep PATTERN [PATH ...]
 ```
 
-PATH を省略するとカレントディレクトリを検索します。git リポジトリ内では `.gitignore` を尊重し、
-それ以外では `node_modules` `.venv` `dist` `build` `target` や隠しディレクトリを飛ばします。
+With no PATH, the current directory is searched. Inside a git repository, `.gitignore` is
+respected. Outside one, `node_modules`, `.venv`, `dist`, `build`, `target`, `vendor` and
+hidden directories are skipped.
 
-| 例 | 意味 |
+| Example | Meaning |
 |---|---|
-| `func-grep token` | `token` を含む関数 |
-| `func-grep -e cache -e expire` | `cache` と `expire` を**両方**含む関数(AND) |
-| `func-grep --any -e cache -e expire` | どちらかを含む関数(OR) |
-| `func-grep -E 'retr(y\|ies)' src` | 正規表現、`src/` 以下のみ |
-| `func-grep -w id` | 単語単位で一致 |
-| `func-grep -n -E '^test_'` | 本体ではなく**関数名**で検索(`Class.method` 形式の修飾名にも一致) |
-| `func-grep -l open -t python` | 一致した関数の位置と名前だけ一覧 |
-| `func-grep -C 2 open` | 関数全体ではなく、ヒット行の前後 2 行とシグネチャだけ表示 |
-| `func-grep --max-lines 20 open` | 各関数を 20 行で打ち切り |
-| `func-grep --rank -m 5 open` | 関連度順(名前一致 > ヒット数)で上位 5 件 |
-| `func-grep -g 'src/**' -g '!*_test.go' open` | glob で対象を絞る / `!` で除外 |
-| `func-grep --json open` | JSON Lines で出力(ツール・LLM 連携向け) |
+| `func-grep token` | functions that contain `token` |
+| `func-grep -e cache -e expire` | functions that contain **both** `cache` and `expire` (AND) |
+| `func-grep --any -e cache -e expire` | functions that contain either one (OR) |
+| `func-grep -E 'retr(y\|ies)' src` | regular expression, only under `src/` |
+| `func-grep -w id` | whole-word match |
+| `func-grep -n -E '^test_'` | match **function names** instead of bodies (the bare name or `Class.method`) |
+| `func-grep -l open -t python` | list location and name of each matching function only |
+| `func-grep -C 2 open` | show only matching lines with 2 lines of context, plus the signature |
+| `func-grep --max-lines 20 open` | cut each printed function after 20 lines |
+| `func-grep --rank -m 5 open` | top 5 by relevance (name match first, then number of hits) |
+| `func-grep -g 'src/**' -g '!*_test.go' open` | filter files by glob; `!` excludes |
+| `func-grep --json open` | JSON Lines output, for scripts and LLM tools |
 
-- `-e` を使うと、grep と同様に先頭の位置引数はパスとして扱われます。
-- 大文字小文字はスマートケース(パターンが全部小文字なら区別しない)。`-i` / `-s` で固定できます。
-- 入れ子の関数では、ヒットは一番内側の関数に帰属します。外側の関数は、内側に含まれない自前のヒットがあるときだけ表示されます。
-- 終了コード: 一致あり 0、一致なし 1、エラー 2。
-- ファイル数が多いときは自動で複数プロセスで検索します(`-j N` で指定、`-j 1` で無効)。
+Notes:
 
-### JSON 出力
+- As in grep, when you use `-e`, the first positional argument is a path, not a pattern.
+- Smart case: case-insensitive when the pattern is all lowercase. Use `-i` or `-s` to force
+  either mode.
+- Nested functions: a hit belongs to the innermost function containing it. An outer function
+  is shown only if it has hits of its own outside its nested functions.
+- Anonymous functions passed inline (`arr.map(x => ...)`) are not reported separately; their
+  hits count toward the enclosing function.
+- Exit codes: `0` match found, `1` no match, `2` error.
+- Large trees are searched in parallel automatically. Use `-j N` to set the number of
+  workers, or `-j 1` to disable parallelism.
+- Run `func-grep --help` for the full list of options.
+
+### JSON output
+
+One object per line. Line numbers are 1-based.
 
 ```json
 {"path": "src/config.py", "language": "python", "name": "load_config", "qualname": "load_config",
@@ -74,38 +99,70 @@ PATH を省略するとカレントディレクトリを検索します。git �
  "hit_lines": [3], "name_hit": false, "score": 1.333, "code": "def load_config(path):\n..."}
 ```
 
-行番号は 1 始まりです。
+## Supported languages
 
-## Rust 版
-
-`rust/` に同じ CLI の Rust 実装があります。フラグ・出力形式・終了コードは Python 版と同じで、
-`tests/test_rust_parity.py` が両者の出力がバイト単位で一致することを確認しています。
-
-```sh
-cargo install --path rust     # ~/.cargo/bin/func-grep に入る
-# または
-cd rust && cargo build --release && ./target/release/func-grep "クエリ"
-```
-
-Python 標準ライブラリ + site-packages(約 2.7 万ファイル)での目安:
-
-| | Python 版 | Rust 版 |
+| Language | Extensions | What counts as a function |
 |---|---|---|
-| 本文検索 `-t python lru_cache` | 1.4 秒 | 0.8 秒 |
-| 最初の 1 件 `-m 1` | 0.7 秒 | 0.4 秒 |
-| 関数名検索 `-n '^test_'`(全ファイル解析) | 19 秒 | 16 秒 |
+| Python | `.py` `.pyi` | `def` / `async def`, decorators included |
+| JavaScript | `.js` `.mjs` `.cjs` `.jsx` | function declarations, methods, arrow functions and function expressions assigned to a variable or property |
+| TypeScript | `.ts` `.mts` `.cts` `.tsx` | same as JavaScript; namespaces become part of the qualified name |
+| Go | `.go` | functions and methods (`Receiver.Method`) |
+| Rust | `.rs` | `fn`, including inside `impl`, `trait` and `mod` |
+| Java | `.java` | methods and constructors that have a body |
+| C / C++ | `.c` `.h` / `.cc` `.cpp` `.cxx` `.hpp` `.hh` `.hxx` | function definitions, including inside class, struct and namespace |
+| Ruby | `.rb` | `def` and `def self.x` |
 
-関数名検索は全ファイルの構文解析(両者共通の tree-sitter の C 実装)が支配的なので差は小さめです。
-正規表現エンジンは Rust の `regex` クレートなので、後方参照や先読み (`(?=...)`) は使えません。
+`.h` files are parsed as C.
 
-## 開発
+## File encodings
+
+Source files are read as UTF-8, with or without a BOM. A file that is not valid UTF-8 is
+read as **cp932 (Shift_JIS)**, so Japanese code written on Windows can be searched and is
+printed correctly. Anything else falls back to UTF-8 with replacement characters (`�`). Line
+endings can be LF or CRLF.
+
+Output is always UTF-8. If stdout cannot show a character, for example a cp932 console on
+Windows, the Python version prints `?` in its place instead of failing.
+
+## Platforms
+
+- **macOS**: tested on Apple Silicon. The whole test suite passes.
+- **Linux**: expected to work. Nothing in either version is macOS-specific, and all
+  dependencies support Linux, but it has not been tested yet.
+- **Windows**: untested. It will probably run, but the Rust version prints paths with `\`
+  while the Python version prints `/`.
+
+## Python vs. Rust performance
+
+Measured on the Python standard library plus site-packages, about 27,000 files, on an
+Apple Silicon Mac:
+
+| | Python | Rust |
+|---|---|---|
+| Body search (`-t python lru_cache`) | 1.4 s | 0.8 s |
+| First match only (`-m 1`) | 0.7 s | 0.4 s |
+| Name search (`-n '^test_'`, parses every file) | 19 s | 16 s |
+
+Name search is dominated by parsing. Both versions use the same tree-sitter C library for
+that, so the gap there is small.
+
+The Rust version uses the [`regex`](https://docs.rs/regex) crate, which has no
+backreferences or lookaround (`(?=...)`). Patterns that use them are rejected with exit
+code 2.
+
+## Development
 
 ```sh
 uv sync
-uv run pytest          # Python 版のテスト + Rust 版との出力一致テスト(cargo があれば)
-cd rust && cargo test  # Rust 版の単体テスト
+uv run pytest          # Python tests, plus the Rust output-parity tests when cargo is installed
+cd rust && cargo test  # Rust unit tests
 ```
 
-言語を追加するには `src/func_grep/languages.py` の `LANGUAGES` に `LangSpec` を足し、
-名前の取り方が特殊なら `function_name` / `container_name` に分岐を加えます。
-Rust 版は `rust/src/lang.rs` に同じ形で対応する定義があるので、両方に足してください。
+To add a language, add a `LangSpec` to `LANGUAGES` in `src/func_grep/languages.py`. If its
+names need special handling, add a branch in `function_name` or `container_name`. Then make
+the same change in `rust/src/lang.rs`. The parity tests will catch any mismatch between the
+two versions.
+
+## License
+
+MIT
