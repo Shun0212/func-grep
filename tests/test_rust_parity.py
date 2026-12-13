@@ -88,6 +88,89 @@ FILES = {
     ".hidden/x.py": "def retry(): pass\n",
     "sjis.py": "def 挨拶(name):\r\n    return f'こんにちは {name}'  # retry\r\n".encode("cp932"),
     "bom.js": b"\xef\xbb\xbf" + "function 関数() { return '値' }\n".encode(),
+    "spec.test.js": """\
+        import { retry } from './retry';
+        const LIMIT = 3; // retry limit
+
+        describe('retry', () => {
+          beforeEach(() => { reset(); });
+          it('retries 3 times', async () => {
+            await retry(fn, LIMIT);
+            expect(fn).toHaveBeenCalledTimes(3);
+          });
+          describe('nested', () => {
+            it('gives up', () => { retry(bad, 0); });
+          });
+        });
+        """,
+    "docs.go": """\
+        package main
+
+        // maxRetry is how often we retry.
+        const maxRetry = 3
+
+        // Retry calls f until it succeeds.
+        // It gives up after maxRetry attempts.
+        func Retry(f func() error) error {
+            return nil
+        }
+
+        type Config struct {
+            Retry int // retry count
+        }
+
+        func TestRetry(t *testing.T) {
+            t.Run("retry ok", func(t *testing.T) { Retry(nil) })
+        }
+
+        var handler = run(func() { Retry(nil) })
+        """,
+    "attrs.rs": """\
+        /// Retry the operation.
+        #[inline]
+        pub fn retry() {}
+
+        // not a doc for anything
+
+        const RETRY: u32 = 3;
+
+        impl Client {
+            /// how often to retry
+            const MAX_RETRY: u32 = 5;
+        }
+
+        rgtest!(retry_case, |dir: Dir, mut cmd: TestCommand| {
+            cmd.arg("--retry");
+        });
+        """,
+    "model.py": """\
+        import retry_lib
+        from x import retry as r
+
+        RETRIES = {
+            "retry": 3,
+        }
+
+
+        class Model(Base):  # retry-aware
+            #: number of retries
+            retries = 3
+
+            # helper below
+            def retry(self):
+                pass
+
+            if RETRY_ENABLED:
+                retry_mode = "fast"
+        """,
+    "spec.rb": """\
+        RETRY = 3
+        describe Client do
+          it "retries" do
+            client.retry
+          end
+        end
+        """,
     "big.py": "".join(f"def f{i}(x):\n    return x + {i}  # retry\n\n" for i in range(50)),
 }
 
@@ -122,6 +205,17 @@ CASES = [
     ["値"],
     ["retry", "app.py", "web"],
     ["-e", "retry", "web", "server.go"],
+    ["-T", "retry"],
+    ["-d", "retry"],
+    ["-d", "-T", "retry"],
+    ["-T", "-l", "-i", "RETRY"],
+    ["-d", "-T", "--json", "-i", "retry"],
+    ["-T", "-C", "0", "retry"],
+    ["-T", "-e", "retry", "-e", "fn"],
+    ["-T", "--any", "-e", "LIMIT", "-e", "maxRetry"],
+    ["-T", "--rank", "-m", "4", "retry"],
+    ["-T", "-n", "-E", "^it|t\\.Run"],
+    ["-d", "-n", "Retry"],
     ["nothing_matches_this"],
     ["-E", "("],
     ["x", "no/such/path"],

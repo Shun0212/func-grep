@@ -17,6 +17,13 @@ pub struct LangSpec {
     /// Parent node types whose span is included in the function's span
     /// (decorators, `export`, ...).
     pub wrapper_types: &'static [&'static str],
+    /// Node types whose children are separate statements/members (module, class body,
+    /// statement block). --top reports a hit outside functions as the child of the
+    /// nearest one of these that contains it.
+    pub block_types: &'static [&'static str],
+    /// Anonymous function nodes that --top reports as callbacks when passed to a call
+    /// outside any named function: it("...", () => {...}), t.Run("...", func...).
+    pub callback_types: &'static [&'static str],
 }
 
 impl LangSpec {
@@ -33,6 +40,14 @@ impl LangSpec {
 
     pub fn is_wrapper(&self, kind: &str) -> bool {
         self.wrapper_types.contains(&kind)
+    }
+
+    pub fn is_block(&self, kind: &str) -> bool {
+        self.block_types.contains(&kind)
+    }
+
+    pub fn is_callback(&self, kind: &str) -> bool {
+        self.callback_types.contains(&kind)
     }
 }
 
@@ -58,6 +73,9 @@ const TS_CONTAINERS: &[(&str, bool)] = &[
     ("module", false),
 ];
 const EXPORT: &[&str] = &["export_statement"];
+const JS_BLOCKS: &[&str] = &["program", "statement_block", "class_body"];
+const JS_CALLBACKS: &[&str] =
+    &["arrow_function", "function_expression", "function", "generator_function"];
 
 pub static LANGUAGES: &[LangSpec] = &[
     LangSpec {
@@ -67,6 +85,8 @@ pub static LANGUAGES: &[LangSpec] = &[
         function_types: &["function_definition"],
         container_types: &[("class_definition", true)],
         wrapper_types: &["decorated_definition"],
+        block_types: &["module", "block"],
+        callback_types: &[],
     },
     LangSpec {
         name: "javascript",
@@ -75,6 +95,8 @@ pub static LANGUAGES: &[LangSpec] = &[
         function_types: JS_FUNCS,
         container_types: JS_CONTAINERS,
         wrapper_types: EXPORT,
+        block_types: JS_BLOCKS,
+        callback_types: JS_CALLBACKS,
     },
     LangSpec {
         name: "typescript",
@@ -83,6 +105,8 @@ pub static LANGUAGES: &[LangSpec] = &[
         function_types: JS_FUNCS,
         container_types: TS_CONTAINERS,
         wrapper_types: EXPORT,
+        block_types: JS_BLOCKS,
+        callback_types: JS_CALLBACKS,
     },
     LangSpec {
         name: "tsx",
@@ -91,6 +115,8 @@ pub static LANGUAGES: &[LangSpec] = &[
         function_types: JS_FUNCS,
         container_types: TS_CONTAINERS,
         wrapper_types: EXPORT,
+        block_types: JS_BLOCKS,
+        callback_types: JS_CALLBACKS,
     },
     LangSpec {
         name: "go",
@@ -99,6 +125,8 @@ pub static LANGUAGES: &[LangSpec] = &[
         function_types: &["function_declaration", "method_declaration"],
         container_types: &[],
         wrapper_types: &[],
+        block_types: &["source_file", "block", "statement_list"],
+        callback_types: &["func_literal"],
     },
     LangSpec {
         name: "rust",
@@ -107,6 +135,8 @@ pub static LANGUAGES: &[LangSpec] = &[
         function_types: &["function_item"],
         container_types: &[("impl_item", true), ("trait_item", true), ("mod_item", false)],
         wrapper_types: &[],
+        block_types: &["source_file", "declaration_list", "block"],
+        callback_types: &["closure_expression"],
     },
     LangSpec {
         name: "java",
@@ -120,6 +150,8 @@ pub static LANGUAGES: &[LangSpec] = &[
             ("record_declaration", true),
         ],
         wrapper_types: &[],
+        block_types: &["program", "class_body", "interface_body", "block"],
+        callback_types: &["lambda_expression"],
     },
     LangSpec {
         name: "c",
@@ -128,6 +160,8 @@ pub static LANGUAGES: &[LangSpec] = &[
         function_types: &["function_definition"],
         container_types: &[],
         wrapper_types: &[],
+        block_types: &["translation_unit", "compound_statement"],
+        callback_types: &[],
     },
     LangSpec {
         name: "cpp",
@@ -140,6 +174,8 @@ pub static LANGUAGES: &[LangSpec] = &[
             ("namespace_definition", false),
         ],
         wrapper_types: &["template_declaration"],
+        block_types: &["translation_unit", "compound_statement", "field_declaration_list", "declaration_list"],
+        callback_types: &["lambda_expression"],
     },
     LangSpec {
         name: "ruby",
@@ -148,6 +184,8 @@ pub static LANGUAGES: &[LangSpec] = &[
         function_types: &["method", "singleton_method"],
         container_types: &[("class", true), ("module", false)],
         wrapper_types: &[],
+        block_types: &["program", "body_statement"],
+        callback_types: &["do_block", "block"],
     },
 ];
 
@@ -245,4 +283,58 @@ pub fn container_name(lang: &str, node: Node, src: &[u8]) -> Option<String> {
         return text(node.child_by_field_name("type"), src);
     }
     text(node.child_by_field_name("name"), src)
+}
+
+// ---------------------------------------------------------------------------
+// Callback names (--top)
+// ---------------------------------------------------------------------------
+
+pub const CALL_TYPES: &[&str] = &["call_expression", "call", "method_invocation"];
+pub const NAME_LIMIT: usize = 60;
+const ARG_LIMIT: usize = 40;
+
+/// The call that `node` (an anonymous function) is passed to, if any.
+pub fn callback_call(node: Node) -> Option<Node> {
+    let parent = node.parent()?;
+    if CALL_TYPES.contains(&parent.kind()) {
+        return Some(parent); // Ruby: it "..." do ... end
+    }
+    if matches!(parent.kind(), "arguments" | "argument_list") {
+        let call = parent.parent()?;
+        if CALL_TYPES.contains(&call.kind()) {
+            return Some(call);
+        }
+    }
+    None
+}
+
+/// describe('static api'), t.Run("ok"), it "works": callee plus a string first argument.
+pub fn call_label(call: Node, src: &[u8]) -> String {
+    let func = ["function", "method", "name"]
+        .iter()
+        .find_map(|f| text(call.child_by_field_name(f), src).filter(|t| !t.is_empty()))
+        .unwrap_or_else(|| call.kind().to_string());
+    let func = single_line(&func, NAME_LIMIT);
+    let mut arg = String::new();
+    if let Some(args) = call.child_by_field_name("arguments")
+        && let Some(first) = args.named_child(0)
+        && first.kind().contains("string")
+    {
+        arg = single_line(&text(Some(first), src).unwrap_or_default(), ARG_LIMIT);
+    }
+    format!("{func}({arg})")
+}
+
+/// Collapse whitespace runs to one space and cut to `limit` characters (adding "…").
+pub fn single_line(s: &str, limit: usize) -> String {
+    let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    if s.chars().count() <= limit {
+        s
+    } else {
+        s.chars().take(limit).collect::<String>() + "…"
+    }
+}
+
+pub fn node_text(node: Option<Node>, src: &[u8]) -> Option<String> {
+    text(node, src)
 }

@@ -24,6 +24,13 @@ class LangSpec:
     # Parent node types whose span should be included in the function's span
     # (decorators, `export`, ...).
     wrapper_types: frozenset[str] = frozenset()
+    # Node types whose children are separate statements/members (module, class body,
+    # statement block). --top reports a hit outside functions as the child of the
+    # nearest one of these that contains it.
+    block_types: frozenset[str] = frozenset()
+    # Anonymous function nodes that --top reports as callbacks when passed to a call
+    # outside any named function: it("...", () => {...}), t.Run("...", func...).
+    callback_types: frozenset[str] = frozenset()
 
     def load(self) -> ts.Language:
         mod = importlib.import_module(self.module)
@@ -58,6 +65,7 @@ LANGUAGES: dict[str, LangSpec] = {
             function_types=frozenset({"function_definition"}),
             container_types={"class_definition": True},
             wrapper_types=frozenset({"decorated_definition"}),
+            block_types=frozenset({"module", "block"}),
         ),
         LangSpec(
             "javascript",
@@ -66,6 +74,8 @@ LANGUAGES: dict[str, LangSpec] = {
             function_types=_JS_FUNCS,
             container_types=_JS_CONTAINERS,
             wrapper_types=frozenset({"export_statement"}),
+            block_types=frozenset({"program", "statement_block", "class_body"}),
+            callback_types=frozenset({"arrow_function", "function_expression", "function", "generator_function"}),
         ),
         LangSpec(
             "typescript",
@@ -75,6 +85,8 @@ LANGUAGES: dict[str, LangSpec] = {
             function_types=_JS_FUNCS,
             container_types=_TS_CONTAINERS,
             wrapper_types=frozenset({"export_statement"}),
+            block_types=frozenset({"program", "statement_block", "class_body"}),
+            callback_types=frozenset({"arrow_function", "function_expression", "function", "generator_function"}),
         ),
         LangSpec(
             "tsx",
@@ -84,12 +96,16 @@ LANGUAGES: dict[str, LangSpec] = {
             function_types=_JS_FUNCS,
             container_types=_TS_CONTAINERS,
             wrapper_types=frozenset({"export_statement"}),
+            block_types=frozenset({"program", "statement_block", "class_body"}),
+            callback_types=frozenset({"arrow_function", "function_expression", "function", "generator_function"}),
         ),
         LangSpec(
             "go",
             (".go",),
             "tree_sitter_go",
             function_types=frozenset({"function_declaration", "method_declaration"}),
+            block_types=frozenset({"source_file", "block", "statement_list"}),
+            callback_types=frozenset({"func_literal"}),
         ),
         LangSpec(
             "rust",
@@ -97,6 +113,8 @@ LANGUAGES: dict[str, LangSpec] = {
             "tree_sitter_rust",
             function_types=frozenset({"function_item"}),
             container_types={"impl_item": True, "trait_item": True, "mod_item": False},
+            block_types=frozenset({"source_file", "declaration_list", "block"}),
+            callback_types=frozenset({"closure_expression"}),
         ),
         LangSpec(
             "java",
@@ -109,12 +127,15 @@ LANGUAGES: dict[str, LangSpec] = {
                 "enum_declaration": True,
                 "record_declaration": True,
             },
+            block_types=frozenset({"program", "class_body", "interface_body", "block"}),
+            callback_types=frozenset({"lambda_expression"}),
         ),
         LangSpec(
             "c",
             (".c", ".h"),
             "tree_sitter_c",
             function_types=frozenset({"function_definition"}),
+            block_types=frozenset({"translation_unit", "compound_statement"}),
         ),
         LangSpec(
             "cpp",
@@ -127,6 +148,8 @@ LANGUAGES: dict[str, LangSpec] = {
                 "namespace_definition": False,
             },
             wrapper_types=frozenset({"template_declaration"}),
+            block_types=frozenset({"translation_unit", "compound_statement", "field_declaration_list", "declaration_list"}),
+            callback_types=frozenset({"lambda_expression"}),
         ),
         LangSpec(
             "ruby",
@@ -134,6 +157,8 @@ LANGUAGES: dict[str, LangSpec] = {
             "tree_sitter_ruby",
             function_types=frozenset({"method", "singleton_method"}),
             container_types={"class": True, "module": False},
+            block_types=frozenset({"program", "body_statement"}),
+            callback_types=frozenset({"do_block", "block"}),
         ),
     ]
 }
@@ -224,6 +249,51 @@ def function_prefix(lang: str, node: ts.Node) -> str | None:
     if lang == "go" and node.type == "method_declaration":
         return _go_receiver_type(node)
     return None
+
+
+CALL_TYPES = frozenset({"call_expression", "call", "method_invocation"})
+NAME_LIMIT = 60
+ARG_LIMIT = 40
+
+
+def callback_call(node: ts.Node) -> ts.Node | None:
+    """The call that `node` (an anonymous function) is passed to, if any."""
+    parent = node.parent
+    if parent is None:
+        return None
+    if parent.type in CALL_TYPES:  # Ruby: it "..." do ... end
+        return parent
+    if parent.type in ("arguments", "argument_list"):
+        call = parent.parent
+        if call is not None and call.type in CALL_TYPES:
+            return call
+    return None
+
+
+def call_label(call: ts.Node) -> str:
+    """describe('static api'), t.Run("ok"), it "works": callee plus a string first argument."""
+    fn = None
+    for field in ("function", "method", "name"):
+        fn = _text(call.child_by_field_name(field))
+        if fn:
+            break
+    fn = single_line(fn or call.type, NAME_LIMIT)
+    args = call.child_by_field_name("arguments")
+    arg = ""
+    if args is not None and args.named_child_count:
+        first = args.named_children[0]
+        if "string" in first.type:
+            arg = single_line(_text(first) or "", ARG_LIMIT)
+    return f"{fn}({arg})"
+
+
+def single_line(s: str, limit: int) -> str:
+    s = " ".join(s.split())
+    return s if len(s) <= limit else s[:limit] + "…"
+
+
+def node_text(node: ts.Node | None) -> str | None:
+    return _text(node)
 
 
 def container_name(lang: str, node: ts.Node) -> str | None:

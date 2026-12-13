@@ -2,7 +2,7 @@
 //! Mirrors `src/func_grep/search.py`.
 
 use std::borrow::Cow;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -11,7 +11,8 @@ use encoding_rs::SHIFT_JIS;
 use globset::{Glob, GlobMatcher};
 use regex::{Regex, RegexBuilder};
 
-use crate::extract::{Function, extract_functions};
+use crate::extract::{Function, extract};
+use crate::toplevel::unit_for_row;
 use crate::lang::{LangSpec, spec_for_path};
 
 const SKIP_DIRS: &[&str] = &[
@@ -30,6 +31,8 @@ pub struct Options {
     pub languages: Vec<String>,
     pub globs: Vec<String>,
     pub max_filesize: u64,
+    pub doc: bool, // include comments/attributes directly above functions
+    pub top: bool, // also report hits outside functions
 }
 
 pub struct Match {
@@ -211,14 +214,17 @@ pub fn search_file(path: &Path, pats: &[Regex], opts: &Options) -> Vec<Match> {
         text.split('\n').map(|l| l.trim_end_matches('\r').to_string()).collect();
     // Parse the decoded text as UTF-8 so names from cp932 files come out right.
     // Decoding keeps every newline, so line numbers are unchanged.
-    let functions = extract_functions(spec, text.as_bytes());
-    if functions.is_empty() {
+    let Some((tree, functions)) = extract(spec, text.as_bytes(), opts.doc, opts.top) else {
+        return Vec::new();
+    };
+    let top_units = opts.top && !opts.name_only; // name mode searches functions only
+    if functions.is_empty() && !top_units {
         return Vec::new();
     }
 
     if opts.name_only {
         return functions
-            .into_iter()
+            .iter()
             .filter(|f| {
                 // Match the bare name or the qualified one, so both `^test_` and
                 // `Cache\.get` work.
@@ -226,7 +232,7 @@ pub fn search_file(path: &Path, pats: &[Regex], opts: &Options) -> Vec<Match> {
                     pats.iter().map(|p| p.is_match(&f.name) || p.is_match(&f.qualname)),
                 ))
             })
-            .map(|f| make_match(path, spec, f, &str_lines, Vec::new(), true))
+            .map(|f| make_match(path, spec, f.clone(), &str_lines, Vec::new(), true))
             .collect();
     }
 
@@ -242,7 +248,7 @@ pub fn search_file(path: &Path, pats: &[Regex], opts: &Options) -> Vec<Match> {
         .collect();
 
     let mut candidates: Vec<(Function, Vec<usize>, bool)> = Vec::new();
-    for f in functions {
+    for f in functions.iter().cloned() {
         let mut rows = Vec::new();
         let mut found = BTreeSet::new();
         for (r, set) in &hits {
@@ -274,7 +280,69 @@ pub fn search_file(path: &Path, pats: &[Regex], opts: &Options) -> Vec<Match> {
         }
         matches.push(make_match(path, spec, f.clone(), &str_lines, own, *name_hit));
     }
+
+    if opts.top {
+        let src = text.as_bytes();
+        matches.extend(top_matches(path, spec, &tree, src, &functions, &hits, &str_lines, pats, opts));
+        matches.sort_by_key(|m| (m.function.start_line, std::cmp::Reverse(m.function.end_line)));
+    }
     matches
+}
+
+/// --top: hits outside every function, grouped by the statement that contains them.
+#[allow(clippy::too_many_arguments)]
+fn top_matches(
+    path: &Path,
+    spec: &'static LangSpec,
+    tree: &tree_sitter::Tree,
+    src: &[u8],
+    functions: &[Function],
+    hits: &[(usize, BTreeSet<usize>)],
+    str_lines: &[String],
+    pats: &[Regex],
+    opts: &Options,
+) -> Vec<Match> {
+    // (unit, hit rows, patterns found), in order of first hit; indexed by line span
+    let mut groups: Vec<(crate::toplevel::Unit, Vec<usize>, BTreeSet<usize>)> = Vec::new();
+    let mut index: HashMap<(usize, usize), usize> = HashMap::new();
+    for (r, set) in hits {
+        let r = *r;
+        if functions.iter().any(|f| f.start_line <= r && r <= f.end_line) {
+            continue;
+        }
+        let line = &str_lines[r];
+        let col = line.len() - line.trim_start_matches([' ', '\t']).len();
+        let unit = unit_for_row(spec, tree, src, r, col, opts.doc);
+        match index.get(&(unit.start_line, unit.end_line)) {
+            Some(&i) => {
+                groups[i].1.push(r);
+                groups[i].2.extend(set.iter().copied());
+            }
+            None => {
+                index.insert((unit.start_line, unit.end_line), groups.len());
+                groups.push((unit, vec![r], set.clone()));
+            }
+        }
+    }
+
+    groups
+        .into_iter()
+        .filter(|(_, _, found)| {
+            if opts.any_pattern { !found.is_empty() } else { found.len() == pats.len() }
+        })
+        .map(|(unit, rows, _)| {
+            let name_hit = pats.iter().any(|p| p.is_match(&unit.qualname));
+            let f = Function {
+                name: unit.name,
+                qualname: unit.qualname,
+                kind: "toplevel",
+                node_type: unit.node_type,
+                start_line: unit.start_line,
+                end_line: unit.end_line,
+            };
+            make_match(path, spec, f, str_lines, rows, name_hit)
+        })
+        .collect()
 }
 
 fn make_match(

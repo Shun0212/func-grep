@@ -10,8 +10,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Iterator
 
-from .extract import Function, extract_functions
+from .extract import Function, extract
 from .languages import spec_for_path
+from .toplevel import unit_for_row
 
 SKIP_DIRS = {
     ".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv",
@@ -35,6 +36,8 @@ class Options:
     languages: set[str] | None = None
     globs: list[str] = field(default_factory=list)
     max_filesize: int = 2_000_000
+    doc: bool = False  # include comments/attributes directly above functions
+    top: bool = False  # also report hits outside functions
 
 
 @dataclass
@@ -179,8 +182,8 @@ def search_file(path: Path, pats: list[re.Pattern[str]], opts: Options) -> list[
     str_lines = [ln.rstrip("\r") for ln in text.split("\n")]
     # Parse the decoded text as UTF-8 so names from cp932 files come out right.
     # Decoding keeps every newline, so line numbers are unchanged.
-    functions = extract_functions(spec.name, text.encode("utf-8"))
-    if not functions:
+    tree, functions = extract(spec.name, text.encode("utf-8"), opts.doc, callbacks=opts.top)
+    if not functions and not (opts.top and not opts.name_only):
         return []
 
     if opts.name_only:
@@ -221,7 +224,41 @@ def search_file(path: Path, pats: list[re.Pattern[str]], opts: Options) -> list[
         if inner and not own:
             continue
         matches.append(_make_match(path, spec.name, fn, str_lines, own, name_hit))
+
+    if opts.top:
+        matches += _top_matches(path, spec.name, tree, functions, hits, str_lines, pats, opts)
+        matches.sort(key=lambda m: (m.function.start_line, -m.function.end_line))
     return matches
+
+
+def _top_matches(path, lang, tree, functions, hits, str_lines, pats, opts) -> list[Match]:
+    """--top: hits outside every function, grouped by the statement that contains them."""
+    groups: dict[tuple[int, int], tuple[object, list[int]]] = {}
+    for r in sorted(hits):
+        if any(f.start_line <= r <= f.end_line for f in functions):
+            continue
+        line = str_lines[r]
+        col = len(line) - len(line.lstrip(" \t"))
+        unit = unit_for_row(lang, tree, r, col, opts.doc)
+        key = (unit.start_line, unit.end_line)
+        groups.setdefault(key, (unit, []))[1].append(r)
+
+    out = []
+    for unit, rows in groups.values():
+        found = set().union(*(hits[r] for r in rows))
+        if not (found if opts.any_pattern else len(found) == len(pats)):
+            continue
+        fn = Function(
+            name=unit.name,
+            qualname=unit.qualname,
+            kind="toplevel",
+            node_type=unit.node_type,
+            start_line=unit.start_line,
+            end_line=unit.end_line,
+        )
+        name_hit = any(p.search(unit.qualname) for p in pats)
+        out.append(_make_match(path, lang, fn, str_lines, rows, name_hit))
+    return out
 
 
 def _make_match(path, lang, fn: Function, str_lines, rows, name_hit) -> Match:

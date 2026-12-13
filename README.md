@@ -68,6 +68,8 @@ hidden directories are skipped.
 | `func-grep -E 'retr(y\|ies)' src` | regular expression, only under `src/` |
 | `func-grep -w id` | whole-word match |
 | `func-grep -n -E '^test_'` | match **function names** instead of bodies (the bare name or `Class.method`) |
+| `func-grep -d Retry` | also include the doc comments and attributes (`#[...]`) directly above each function |
+| `func-grep -T timeout` | also report hits **outside functions** (see below) |
 | `func-grep -l open -t python` | list location and name of each matching function only |
 | `func-grep -C 2 open` | show only matching lines with 2 lines of context, plus the signature |
 | `func-grep --max-lines 20 open` | cut each printed function after 20 lines |
@@ -88,6 +90,27 @@ Notes:
 - Large trees are searched in parallel automatically. Use `-j N` to set the number of
   workers, or `-j 1` to disable parallelism.
 - Run `func-grep --help` for the full list of options.
+
+### Hits outside functions (`-T`, `--top`)
+
+By default only hits inside named functions are reported. With `-T`, every hit is reported:
+
+- A hit in an **anonymous callback** passed to a call is reported as that callback, named
+  after the call. Test frameworks read naturally this way:
+  `describe('api').it('fetches user')`, `t.Run("ok")`, `it "works"` (Ruby).
+  Only callbacks outside named functions count. An `ids.map(x => ...)` inside a function
+  still belongs to that function.
+- Any other hit is reported as the **statement or member that contains it**: an import, a
+  constant, a class attribute, a struct definition, a config dict.
+- A hit on the header of a class or compound statement (`class Model(Base):`) returns only
+  the header, not the whole body.
+
+These results have kind `callback` or `toplevel`. Combine with `-d` to attach doc comments
+to constants and types as well. With `-n`, callbacks can be searched by name
+(`func-grep -T -n "it('fetches"`).
+
+In a test on four real repositories (flask, gin, axios, ripgrep), the default mode
+returned blocks covering 48% of the lines `rg` finds, `-d` 53%, and `-T` 100%.
 
 ### JSON output
 

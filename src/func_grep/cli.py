@@ -57,6 +57,11 @@ def build_parser() -> argparse.ArgumentParser:
                       help="case-sensitive (default: smart case, insensitive if all lowercase)")
     p.add_argument("-n", "--name", action="store_true",
                    help="match against function names (Class.method) instead of bodies")
+    p.add_argument("-d", "--doc", action="store_true",
+                   help="include the comments and attributes directly above each function")
+    p.add_argument("-T", "--top", action="store_true",
+                   help="also report hits outside functions, as the statement or member "
+                        "that contains them (class attributes, constants, imports, ...)")
     p.add_argument("-t", "--type", dest="types", action="append", default=[],
                    metavar="LANG", help=f"only these languages: {', '.join(LANGUAGES)}")
     p.add_argument("-g", "--glob", dest="globs", action="append", default=[],
@@ -111,6 +116,8 @@ def main(argv: list[str] | None = None) -> int:
         name_only=args.name,
         languages=set(args.types) or None,
         globs=args.globs,
+        doc=args.doc,
+        top=args.top,
     )
     try:
         pats = compile_patterns(opts)

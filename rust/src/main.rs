@@ -4,6 +4,7 @@
 mod extract;
 mod lang;
 mod search;
+mod toplevel;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::{self, BufWriter, IsTerminal, Write};
@@ -66,6 +67,12 @@ struct Cli {
     /// Match against function names (Class.method) instead of bodies
     #[arg(short, long)]
     name: bool,
+    /// Include the comments and attributes directly above each function
+    #[arg(short, long)]
+    doc: bool,
+    /// Also report hits outside functions, as the statement or member that contains them (class attributes, constants, imports, ...)
+    #[arg(short = 'T', long)]
+    top: bool,
     /// Only these languages: python, javascript, typescript, tsx, go, rust, java, c, cpp, ruby
     #[arg(short = 't', long = "type", value_name = "LANG")]
     types: Vec<String>,
@@ -160,6 +167,8 @@ fn run(cli: Cli) -> anyhow::Result<u8> {
         languages: cli.types.clone(),
         globs: cli.globs.clone(),
         max_filesize: 2_000_000,
+        doc: cli.doc,
+        top: cli.top,
     };
     let pats = match compile_patterns(&opts) {
         Ok(p) => p,
@@ -389,7 +398,7 @@ fn to_json(m: &Match) -> String {
         ("name", s(&f.name)),
         ("qualname", s(&f.qualname)),
         ("kind", s(f.kind)),
-        ("node_type", s(f.node_type)),
+        ("node_type", s(&f.node_type)),
         ("start_line", (f.start_line + 1).to_string()),
         ("end_line", (f.end_line + 1).to_string()),
         ("hit_lines", format!("[{}]", hit_lines.join(", "))),

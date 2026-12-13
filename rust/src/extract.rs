@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use tree_sitter::{Node, Parser};
+use tree_sitter::{Node, Parser, Tree};
 
 use crate::lang::{self, LangSpec};
 
@@ -13,8 +13,8 @@ use crate::lang::{self, LangSpec};
 pub struct Function {
     pub name: String,
     pub qualname: String,
-    pub kind: &'static str, // "function" | "method"
-    pub node_type: &'static str,
+    pub kind: &'static str, // "function" | "method" | "callback" | "toplevel"
+    pub node_type: String,
     pub start_line: usize, // 0-based, inclusive
     pub end_line: usize,   // 0-based, inclusive
 }
@@ -32,7 +32,26 @@ thread_local! {
     static PARSERS: RefCell<HashMap<&'static str, Parser>> = RefCell::new(HashMap::new());
 }
 
+/// Comments and attributes that document the item right below them (--doc).
+pub const DOC_TYPES: &[&str] = &["comment", "line_comment", "block_comment", "attribute_item"];
+pub const COMMENT_TYPES: &[&str] = &["comment", "line_comment", "block_comment"];
+
+#[cfg(test)]
 pub fn extract_functions(spec: &'static LangSpec, source: &[u8]) -> Vec<Function> {
+    extract(spec, source, false, false).map(|(_, f)| f).unwrap_or_default()
+}
+
+/// Parse source and return (tree, functions).
+///
+/// doc: each function's span also covers the comments and attributes directly above it.
+/// callbacks: anonymous functions passed to a call outside any named function are
+/// reported too, named after the call: describe('api').it('works').
+pub fn extract(
+    spec: &'static LangSpec,
+    source: &[u8],
+    doc: bool,
+    callbacks: bool,
+) -> Option<(Tree, Vec<Function>)> {
     PARSERS.with(|cell| {
         let mut parsers = cell.borrow_mut();
         let parser = parsers.entry(spec.name).or_insert_with(|| {
@@ -41,10 +60,9 @@ pub fn extract_functions(spec: &'static LangSpec, source: &[u8]) -> Vec<Function
                 .expect("grammar version incompatible with tree-sitter");
             p
         });
-        match parser.parse(source, None) {
-            Some(tree) => walk(spec, tree.root_node(), source),
-            None => Vec::new(),
-        }
+        let tree = parser.parse(source, None)?;
+        let functions = walk(spec, tree.root_node(), source, doc, callbacks);
+        Some((tree, functions))
     })
 }
 
@@ -71,19 +89,28 @@ fn join(quals: &Quals) -> String {
     parts.join(".")
 }
 
-fn walk(spec: &'static LangSpec, root: Node, src: &[u8]) -> Vec<Function> {
+fn walk(spec: &'static LangSpec, root: Node, src: &[u8], doc: bool, callbacks: bool) -> Vec<Function> {
     let lang = spec.name;
     let mut out = Vec::new();
-    // (node, qualifier parts, inside a class-like container?)
-    let mut stack: Vec<(Node, Quals, bool)> = vec![(root, None, false)];
+    // (node, qualifier parts, inside a class-like container?, inside a named function?)
+    let mut stack: Vec<(Node, Quals, bool, bool)> = vec![(root, None, false, false)];
     let mut children: Vec<Node> = Vec::new();
 
-    while let Some((node, quals, in_class)) = stack.pop() {
+    while let Some((node, quals, in_class, in_named)) = stack.pop() {
         let mut child_quals = quals.clone();
         let mut child_in_class = in_class;
+        let mut child_in_named = in_named;
         let kind = node.kind();
+        let call = if callbacks && !in_named && spec.is_callback(kind) {
+            lang::callback_call(node)
+        } else {
+            None
+        };
 
-        if spec.is_function(kind) {
+        if spec.is_function(kind)
+            && (call.is_none()
+                || lang::function_name(lang, node, src).is_some_and(|n| !n.is_empty()))
+        {
             let mut name = lang::function_name(lang, node, src).filter(|n| !n.is_empty());
             // Skip declarations without a body (Java interface/abstract methods).
             if name.is_some() && lang == "java" && node.child_by_field_name("body").is_none() {
@@ -115,14 +142,31 @@ fn walk(spec: &'static LangSpec, root: Node, src: &[u8]) -> Vec<Function> {
                     name,
                     qualname: join(&qual),
                     kind: if is_method { "method" } else { "function" },
-                    // The spec's own &'static copy of the node type.
-                    node_type: spec.function_types.iter().find(|t| **t == kind).unwrap(),
-                    start_line: start_node.start_position().row,
+                    node_type: kind.to_string(),
+                    start_line: if doc { doc_start(start_node) } else { start_node.start_position().row },
                     end_line: end_line(start_node),
                 });
                 child_quals = qual;
                 child_in_class = false;
+                child_in_named = true;
             }
+        } else if let Some(call) = call {
+            let label = lang::call_label(call, src);
+            let stmt = match call.parent() {
+                Some(p) if p.kind() == "expression_statement" => p,
+                _ => call,
+            };
+            let qual = push(&quals, label.clone());
+            out.push(Function {
+                name: label,
+                qualname: join(&qual),
+                kind: "callback",
+                node_type: kind.to_string(),
+                start_line: if doc { doc_start(stmt) } else { stmt.start_position().row },
+                end_line: end_line(stmt),
+            });
+            child_quals = qual;
+            child_in_class = false;
         } else if let Some(class_like) = spec.container(kind) {
             if let Some(name) = lang::container_name(lang, node, src).filter(|n| !n.is_empty()) {
                 child_quals = push(&quals, name);
@@ -135,7 +179,7 @@ fn walk(spec: &'static LangSpec, root: Node, src: &[u8]) -> Vec<Function> {
         children.clear();
         children.extend(node.named_children(&mut cursor));
         for &child in children.iter().rev() {
-            stack.push((child, child_quals.clone(), child_in_class));
+            stack.push((child, child_quals.clone(), child_in_class, child_in_named));
         }
     }
 
@@ -143,7 +187,30 @@ fn walk(spec: &'static LangSpec, root: Node, src: &[u8]) -> Vec<Function> {
     out
 }
 
-fn end_line(node: Node) -> usize {
+/// True if nothing before node shares its first line (not a trailing comment).
+pub fn own_line(node: Node) -> bool {
+    match node.prev_sibling() {
+        None => true,
+        Some(prev) => end_line(prev) < node.start_position().row,
+    }
+}
+
+/// First line of the run of comments/attributes directly above node (no blank line in
+/// between), or node's own first line if there are none.
+pub fn doc_start(node: Node) -> usize {
+    let mut start = node.start_position().row;
+    let mut prev = node.prev_sibling();
+    while let Some(p) = prev {
+        if !(DOC_TYPES.contains(&p.kind()) && end_line(p) + 1 >= start && own_line(p)) {
+            break;
+        }
+        start = p.start_position().row;
+        prev = p.prev_sibling();
+    }
+    start
+}
+
+pub fn end_line(node: Node) -> usize {
     let end = node.end_position();
     // A node ending at column 0 actually ended on the previous line's newline.
     if end.column == 0 && end.row > node.start_position().row {

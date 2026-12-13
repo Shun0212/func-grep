@@ -182,3 +182,95 @@ def test_output_to_cp932_stream_does_not_crash(repo, monkeypatch):
     assert main(["--color", "never", "-C", "0", "store"]) == 0  # output contains "┆"
     sys.stdout.flush()
     assert "?" in buf.getvalue().decode("cp932")
+
+
+DOC_GO = """\
+package main
+
+// Retry calls f until it succeeds.
+// It gives up after three attempts.
+func Retry(f func() error) error {
+    return nil
+}
+
+x := 1 // trailing comment, not a doc comment
+func Other() {}
+"""
+
+
+def test_doc_includes_comments_above_function(repo, capsys):
+    (repo / "doc.go").write_text(DOC_GO)
+    _, res = jsonl(capsys, "gives up")
+    assert res == []  # the comment is outside the function by default
+    _, res = jsonl(capsys, "-d", "gives up")
+    assert [(r["qualname"], r["start_line"], r["end_line"]) for r in res] == [("Retry", 3, 7)]
+    # a trailing comment on a code line is not a doc comment
+    _, res = jsonl(capsys, "-d", "-n", "Other")
+    assert [(r["start_line"], r["end_line"]) for r in res] == [(10, 10)]
+
+
+def test_doc_includes_rust_attributes(repo, capsys):
+    (repo / "a.rs").write_text("/// Retry it.\n#[inline]\npub fn retry() {}\n\n// unrelated\n\nfn other() {}\n")
+    _, res = jsonl(capsys, "-d", "-n", "retry|other", "-E")
+    assert [(r["qualname"], r["start_line"]) for r in res] == [("retry", 1), ("other", 7)]
+
+
+TOP_PY = """\
+import os
+DEFAULTS = {
+    "timeout": 3,
+}
+
+
+class Client(Base):
+    timeout = 5
+
+    def get(self):
+        return self.timeout
+"""
+
+
+def test_top_reports_statements_outside_functions(repo, capsys):
+    (repo / "client.py").write_text(TOP_PY)
+    _, res = jsonl(capsys, "-g", "client.py", "timeout")
+    assert [r["qualname"] for r in res] == ["Client.get"]
+    _, res = jsonl(capsys, "-g", "client.py", "-T", "timeout")
+    assert [(r["qualname"], r["kind"], r["start_line"], r["end_line"]) for r in res] == [
+        ("DEFAULTS", "toplevel", 2, 4),
+        ("Client.timeout", "toplevel", 8, 8),
+        ("Client.get", "method", 10, 11),
+    ]
+    # a hit on a class header returns only the header, not the whole class
+    _, res = jsonl(capsys, "-g", "client.py", "-T", "Base")
+    assert [(r["qualname"], r["start_line"], r["end_line"]) for r in res] == [("Client", 7, 7)]
+
+
+SPEC_JS = """\
+describe('api', () => {
+  it('fetches', async () => {
+    await fetchUser(1);
+    expect(fetchUser).toHaveBeenCalled();
+  });
+});
+[1, 2].forEach((x) => fetchUser(x));
+"""
+
+
+def test_top_reports_test_callbacks(repo, capsys):
+    (repo / "api.test.js").write_text(SPEC_JS)
+    _, res = jsonl(capsys, "-g", "api.test.js", "fetchUser")
+    assert res == []  # only anonymous functions: nothing by default
+    _, res = jsonl(capsys, "-g", "api.test.js", "-T", "fetchUser")
+    assert [(r["qualname"], r["kind"], r["start_line"], r["end_line"], r["hit_lines"]) for r in res] == [
+        ("describe('api').it('fetches')", "callback", 2, 5, [3, 4]),
+        ("[1, 2].forEach()", "callback", 7, 7, [7]),
+    ]
+    # callbacks can be searched by name
+    _, res = jsonl(capsys, "-g", "api.test.js", "-T", "-n", "it('fetches')")
+    assert [r["qualname"] for r in res] == ["describe('api').it('fetches')"]
+
+
+def test_callbacks_inside_named_functions_stay_with_them(repo, capsys):
+    (repo / "m.js").write_text("function load() {\n  return ids.map((id) => fetchUser(id));\n}\n")
+    _, res = jsonl(capsys, "-g", "m.js", "-T", "fetchUser")
+    assert [r["qualname"] for r in res] == ["load"]
