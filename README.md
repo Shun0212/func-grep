@@ -24,7 +24,28 @@ byte-identical output.
 
 ## Installation
 
-### Rust version (recommended)
+### One command
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Shun0212/func-grep/main/install.sh | sh
+```
+
+The script clones the repository and builds the Rust version if `cargo` is available
+(into `~/.cargo/bin`), otherwise installs the Python version with `uv` (into
+`~/.local/bin`). Set `FUNC_GREP_VARIANT=rust` or `python` to choose. Run it again to update.
+
+While the repository is private, the `curl` URL is not reachable. Clone it with your own
+GitHub access and run the script from the clone instead:
+
+```sh
+git clone https://github.com/Shun0212/func-grep && sh func-grep/install.sh
+```
+
+`cargo install --git` and `uv tool install git+...` do not work for this repository: it uses
+SHA-256 git object IDs, which those tools cannot fetch. The script uses plain `git clone`,
+which can.
+
+### Rust version, from a checkout (recommended)
 
 Requires a Rust toolchain ([rustup](https://rustup.rs/)) and a C compiler, because the
 tree-sitter grammars are compiled from C. macOS needs the Xcode Command Line Tools
@@ -37,7 +58,7 @@ cargo install --path rust --locked
 This puts `func-grep` in `~/.cargo/bin`, which rustup adds to your `PATH`. To update after
 changing the source, run the same command again.
 
-### Python version
+### Python version, from a checkout
 
 Requires Python 3.10+ and [uv](https://docs.astral.sh/uv/).
 

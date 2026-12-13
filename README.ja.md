@@ -30,6 +30,26 @@ src/config.py:1-3  load_config  (python function, 1 hit)
 
 ## インストール
 
+### コマンド 1 つで
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Shun0212/func-grep/main/install.sh | sh
+```
+
+リポジトリを取得して、`cargo` があれば Rust 版をビルドして `~/.cargo/bin` に、なければ `uv` で Python 版を
+`~/.local/bin` に入れます。`FUNC_GREP_VARIANT=rust` か `python` で選べます。もう一度実行すると最新版に更新されます。
+
+リポジトリが非公開のあいだは、この `curl` の URL にはアクセスできません。自分の GitHub の権限で clone してから実行してください:
+
+```sh
+git clone https://github.com/Shun0212/func-grep && sh func-grep/install.sh
+```
+
+このリポジトリは git のオブジェクト ID に SHA-256 を使っているので、`cargo install --git` や
+`uv tool install git+...` では取得できません。スクリプトは SHA-256 に対応した普通の `git clone` を使います。
+
+### 手元のソースから
+
 ```sh
 uv tool install .          # どこからでも func-grep が使える
 # または開発用に
