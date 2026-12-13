@@ -6,7 +6,7 @@ A grep that answers with **whole functions instead of single lines**. Search a c
 get back every function that contains a match. Function boundaries come from a real parser
 ([tree-sitter](https://tree-sitter.github.io/)), not from indentation or regex guesses.
 
-![func-grep finding the functions in flask that contain both "cookie" and "secure"](docs/screenshot.png)
+![func-grep finding the functions in flask that contain both "cookie" and "secure"](docs/func-grep-demo.png)
 
 Written in Rust. Prebuilt binaries for macOS, Linux and Windows need no toolchain.
 
