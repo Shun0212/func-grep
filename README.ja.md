@@ -36,10 +36,16 @@ src/config.py:1-3  load_config  (python function, 1 hit)
 curl -fsSL https://raw.githubusercontent.com/Shun0212/func-grep/main/install.sh | sh
 ```
 
-リポジトリを取得して、`cargo` があれば Rust 版をビルドして `~/.cargo/bin` に、なければ `uv` で Python 版を
-`~/.local/bin` に入れます。`FUNC_GREP_VARIANT=rust` か `python` で選べます。もう一度実行すると最新版に更新されます。
+最新の [GitHub Release](https://github.com/Shun0212/func-grep/releases) からビルド済みのバイナリを
+`~/.local/bin` に入れます。Rust も Python も不要です。バイナリは macOS(Apple Silicon、Intel)、Linux(x86_64、arm64)、
+Windows(リリースページから zip をダウンロード)向けがあります。それ以外の環境やダウンロードに失敗した場合は、
+`cargo` でソースからビルドするか、`uv` で Python 版を入れます。もう一度実行すると最新版に更新されます。
 
-リポジトリが非公開のあいだは、この `curl` の URL にはアクセスできません。自分の GitHub の権限で clone してから実行してください:
+設定は環境変数で行います: `FUNC_GREP_VARIANT=binary|rust|python` で方法を選択、`FUNC_GREP_VERSION=v0.1.0` で
+バージョンを固定、`FUNC_GREP_INSTALL_DIR` で入れる場所を変更。
+
+リポジトリが非公開のあいだは、この `curl` の URL にはアクセスできません。自分の GitHub の権限で clone してから実行してください。
+[GitHub CLI](https://cli.github.com/) にログインしていれば、この方法でもビルド済みのバイナリをダウンロードします:
 
 ```sh
 git clone https://github.com/Shun0212/func-grep && sh func-grep/install.sh
@@ -128,9 +134,10 @@ Python 版はエラーで止まらずにその文字を `?` にして出力し�
 ## 対応 OS
 
 - **macOS**: Apple Silicon で全テストが通ることを確認済み
-- **Linux**: 動くはずです。どちらの版にも macOS 固有の処理はなく、依存ライブラリも Linux に対応していますが、
-  まだ実機では試していません。Rust 版のビルドには C コンパイラ(Debian/Ubuntu なら `build-essential`)が必要です
-- **Windows**: 未検証です。おそらく動きますが、Rust 版はパスを `\` 区切りで、Python 版は `/` 区切りで表示します
+- **Linux**: CI(Ubuntu)で全テストが通ることを確認済み。配布しているバイナリは静的リンク(musl)なので、
+  ディストリビューションを問わず動きます。ソースからビルドする場合は C コンパイラ(Debian/Ubuntu なら `build-essential`)が必要です
+- **Windows**: CI で Rust 版のバイナリをビルドし、簡単な動作確認をしています(全テストはまだ流していません)。
+  パスは他の OS と同じく `/` 区切りで表示します
 
 ## Rust 版
 

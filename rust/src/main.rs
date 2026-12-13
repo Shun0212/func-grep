@@ -293,8 +293,10 @@ impl Style {
     fn hit(&self, s: &str) -> String { self.wrap("1;31", s) }
 }
 
+/// Paths always use `/`, on Windows too, like the Python version's `as_posix()`.
 fn display_path(m: &Match) -> String {
-    m.path.to_string_lossy().into_owned()
+    let s = m.path.to_string_lossy();
+    if cfg!(windows) { s.replace('\\', "/") } else { s.into_owned() }
 }
 
 fn header(m: &Match, style: &Style) -> String {

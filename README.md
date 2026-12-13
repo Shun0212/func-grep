@@ -30,12 +30,20 @@ byte-identical output.
 curl -fsSL https://raw.githubusercontent.com/Shun0212/func-grep/main/install.sh | sh
 ```
 
-The script clones the repository and builds the Rust version if `cargo` is available
-(into `~/.cargo/bin`), otherwise installs the Python version with `uv` (into
-`~/.local/bin`). Set `FUNC_GREP_VARIANT=rust` or `python` to choose. Run it again to update.
+The script downloads a prebuilt binary from the latest
+[GitHub Release](https://github.com/Shun0212/func-grep/releases) into `~/.local/bin`. No
+Rust or Python is needed. Binaries are available for macOS (Apple Silicon, Intel), Linux
+(x86_64, arm64) and Windows (download the zip from the release page). On other systems, or
+if the download fails, the script builds from source with `cargo` or installs the Python
+version with `uv`. Run it again to update.
+
+Options are environment variables: `FUNC_GREP_VARIANT=binary|rust|python` to choose a
+method, `FUNC_GREP_VERSION=v0.1.0` to pin a release, and `FUNC_GREP_INSTALL_DIR` to change
+where the binary goes.
 
 While the repository is private, the `curl` URL is not reachable. Clone it with your own
-GitHub access and run the script from the clone instead:
+GitHub access and run the script from the clone instead. With the
+[GitHub CLI](https://cli.github.com/) logged in, it still downloads the prebuilt binary:
 
 ```sh
 git clone https://github.com/Shun0212/func-grep && sh func-grep/install.sh
@@ -171,10 +179,10 @@ Windows, the Python version prints `?` in its place instead of failing.
 ## Platforms
 
 - **macOS**: tested on Apple Silicon. The whole test suite passes.
-- **Linux**: expected to work. Nothing in either version is macOS-specific, and all
-  dependencies support Linux, but it has not been tested yet.
-- **Windows**: untested. It will probably run, but the Rust version prints paths with `\`
-  while the Python version prints `/`.
+- **Linux**: the whole test suite passes in CI (Ubuntu). Prebuilt binaries are static
+  (musl), so they run on any distribution.
+- **Windows**: the Rust binary is built and smoke-tested in CI; the full test suite is not
+  run there yet. Paths are printed with `/`, as on other systems.
 
 ## Python vs. Rust performance
 
