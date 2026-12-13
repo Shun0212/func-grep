@@ -1,3 +1,4 @@
 # Test fixtures are compared byte for byte: never convert line endings.
 tests/corpus/** -text
 tests/golden/** -text
+tests/corpus/** linguist-vendored
