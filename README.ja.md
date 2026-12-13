@@ -6,7 +6,7 @@
 関数の範囲は [tree-sitter](https://tree-sitter.github.io/) で構文解析して求めます。
 Rust で書かれていて、macOS・Linux・Windows 向けのビルド済みバイナリはツール類なしで使えます。
 
-![flask のコードから、cookie と secure を両方含む関数を探した例](docs/func-grep-demo.png)
+![flask のコードで func-grep exc_value を実行した例: ヒットした行を含む関数がまるごと返る](docs/func-grep-demo.png)
 
 ## 対応言語
 
