@@ -2,6 +2,7 @@
 
 mod extract;
 mod lang;
+mod namefilter;
 mod search;
 mod toplevel;
 
@@ -16,7 +17,8 @@ use clap::{ArgGroup, Parser, ValueEnum};
 use rayon::prelude::*;
 use regex::Regex;
 
-use search::{Match, Options, compile_patterns, list_files, search_file};
+use namefilter::NameFilter;
+use search::{Match, Options, compile_patterns, list_files, pattern_sources, search_file};
 
 const LANG_NAMES: &str = "python, javascript, typescript, tsx, go, rust, java, c, cpp, ruby";
 
@@ -150,7 +152,7 @@ fn run(cli: Cli) -> anyhow::Result<u8> {
         paths.push(".".into());
     }
 
-    let opts = Options {
+    let mut opts = Options {
         patterns,
         regex: cli.regex,
         word: cli.word,
@@ -168,6 +170,7 @@ fn run(cli: Cli) -> anyhow::Result<u8> {
         max_filesize: 2_000_000,
         doc: cli.doc,
         top: cli.top,
+        name_filter: None,
     };
     let pats = match compile_patterns(&opts) {
         Ok(p) => p,
@@ -176,6 +179,9 @@ fn run(cli: Cli) -> anyhow::Result<u8> {
             return Ok(2);
         }
     };
+    if opts.name_only {
+        opts.name_filter = NameFilter::new(&pattern_sources(&opts), opts.any_pattern);
+    }
 
     let color = match cli.color {
         ColorChoice::Always => true,

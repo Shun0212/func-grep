@@ -171,10 +171,13 @@ Measured on an Apple Silicon Mac:
 | Same, with `-d -T` | +0–7 ms |
 | Large tree (about 27,000 files: Python stdlib plus site-packages), body search | 0.8 s |
 | Large tree, first match only (`-m 1`) | 0.4 s |
-| Large tree, name search (`-n`) | 15 s |
+| Large tree, name search (`-n Session.request`) | 1.5 s |
+| Large tree, name search for a common word (`-n '^test_'`) | 6.4 s |
 
-Name search is the slow case: it parses every file, because a match on the name cannot be
-ruled out from the text alone yet.
+Name search has to parse files to find function names, so it is slower than body search.
+Files whose text cannot contain a matching name are skipped without parsing. Patterns with
+no fixed text to look for, like `-n -E '^_[a-z]+_$'`, still parse every file (about 16 s
+here).
 
 Patterns use the [`regex`](https://docs.rs/regex) crate, which has no backreferences or
 lookaround (`(?=...)`). Patterns that use them are rejected with exit code 2.

@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
 use anyhow::{Result, bail};
 use encoding_rs::SHIFT_JIS;
@@ -13,6 +14,7 @@ use regex::{Regex, RegexBuilder};
 use crate::extract::{Function, extract};
 use crate::toplevel::unit_for_row;
 use crate::lang::{LangSpec, spec_for_path};
+use crate::namefilter::{NameFilter, synthesized_words};
 
 const SKIP_DIRS: &[&str] = &[
     ".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv",
@@ -32,6 +34,8 @@ pub struct Options {
     pub max_filesize: u64,
     pub doc: bool, // include comments/attributes directly above functions
     pub top: bool, // also report hits outside functions
+    /// Name mode only: skips files whose text cannot contain a matching name.
+    pub name_filter: Option<NameFilter>,
 }
 
 pub struct Match {
@@ -44,7 +48,8 @@ pub struct Match {
     pub score: f64,
 }
 
-pub fn compile_patterns(opts: &Options) -> Result<Vec<Regex>, regex::Error> {
+/// Each pattern as (regex source, case-insensitive), with -E, -w and smart case applied.
+pub fn pattern_sources(opts: &Options) -> Vec<(String, bool)> {
     opts.patterns
         .iter()
         .map(|p| {
@@ -53,8 +58,15 @@ pub fn compile_patterns(opts: &Options) -> Result<Vec<Regex>, regex::Error> {
             if opts.word {
                 src = format!(r"\b(?:{src})\b");
             }
-            RegexBuilder::new(&src).case_insensitive(ic).build()
+            (src, ic)
         })
+        .collect()
+}
+
+pub fn compile_patterns(opts: &Options) -> Result<Vec<Regex>, regex::Error> {
+    pattern_sources(opts)
+        .iter()
+        .map(|(src, ic)| RegexBuilder::new(src).case_insensitive(*ic).build())
         .collect()
 }
 
@@ -188,6 +200,15 @@ pub fn decode_source(data: &[u8]) -> Cow<'_, str> {
     String::from_utf8_lossy(data)
 }
 
+/// `synthesized_words` per language, computed once.
+fn synthesized_words_for(spec: &'static LangSpec) -> &'static str {
+    static CACHE: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
+    let mut cache = CACHE.get_or_init(Default::default).lock().unwrap();
+    cache
+        .entry(spec.name)
+        .or_insert_with(|| synthesized_words(&(spec.language)()).leak())
+}
+
 pub fn search_file(path: &Path, pats: &[Regex], opts: &Options) -> Vec<Match> {
     let Some(spec) = spec_for_path(path) else { return Vec::new() };
     match fs::metadata(path) {
@@ -206,6 +227,11 @@ pub fn search_file(path: &Path, pats: &[Regex], opts: &Options) -> Vec<Match> {
     // Cheap whole-file prefilter before parsing. Not in name mode: anchors like ^ apply
     // to the qualified name there, not to the file.
     if !opts.name_only && !combine(Box::new(pats.iter().map(|p| p.is_match(&text)))) {
+        return Vec::new();
+    }
+    if let Some(filter) = &opts.name_filter
+        && !filter.may_match(&text, opts.top.then(|| synthesized_words_for(spec)))
+    {
         return Vec::new();
     }
 
